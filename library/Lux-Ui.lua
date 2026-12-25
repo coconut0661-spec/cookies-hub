@@ -3217,6 +3217,86 @@ function Window.new(ctx, opts)
     ui.Corner(main, 16)
     ui.Stroke(main, T.BorderAccent, 1, 0.72)
 
+    -- ===== Background & partikel (opsional, ringan untuk mobile) =====
+    -- Background = ID asset Roblox (angka / "rbxassetid://ID"), BackgroundTransparency = 0..1 (default 0.6)
+    -- Particles  = true, atau table { Count = 12, FPS = 20, Color = Color3 }
+    local bgAsset = normalizeAsset(opts.Background)
+    if bgAsset then
+        local bgImg = ui.Create("ImageLabel", {
+            Name = "WindowBackground",
+            Size = UDim2.fromScale(1, 1),
+            BackgroundTransparency = 1,
+            Image = bgAsset,
+            ImageTransparency = tonumber(opts.BackgroundTransparency) or 0.6,
+            ScaleType = Enum.ScaleType.Crop,
+            ZIndex = 0,
+        }, main)
+        ui.Corner(bgImg, 16)
+    end
+
+    if opts.Particles then
+        local pcfg = type(opts.Particles) == "table" and opts.Particles or {}
+        local RunService = game:GetService("RunService")
+        local count = math.clamp(tonumber(pcfg.Count) or (_isMobile and 10 or 22), 0, 60)
+        local fpsCap = tonumber(pcfg.FPS) or (_isMobile and 20 or 30)
+        local interval = 1 / math.max(fpsCap, 5)
+
+        local holder = ui.Create("Frame", {
+            Name = "Particles",
+            Size = UDim2.fromScale(1, 1),
+            BackgroundTransparency = 1,
+            ClipsDescendants = true,
+            ZIndex = 1,
+        }, main)
+
+        local rng = Random.new()
+        local dots = {}
+        local function resetDot(p, fromBottom)
+            p.x = rng:NextNumber(0.02, 0.98)
+            p.y = fromBottom and 1.05 or rng:NextNumber(0, 1)
+            p.speed = rng:NextNumber(0.025, 0.07)   -- fraksi tinggi layar per detik
+            p.sway = rng:NextNumber(0.005, 0.02)
+            p.freq = rng:NextNumber(0.6, 1.4)
+            p.t = rng:NextNumber(0, 6)
+        end
+
+        for i = 1, count do
+            local size = rng:NextInteger(2, _isMobile and 3 or 4)
+            local dot = ui.Create("Frame", {
+                Name = "P",
+                Size = UDim2.fromOffset(size, size),
+                AnchorPoint = Vector2.new(0.5, 0.5),
+                BackgroundColor3 = pcfg.Color or T.AccentBright,
+                BackgroundTransparency = rng:NextNumber(0.45, 0.75),
+                BorderSizePixel = 0,
+                ZIndex = 1,
+            }, holder)
+            ui.Corner(dot, 99)
+            if not pcfg.Color then theme:Bind(dot, "BackgroundColor3", "AccentBright") end
+            local p = { frame = dot }
+            resetDot(p, false)
+            table.insert(dots, p)
+        end
+
+        local acc = 0
+        local conn = RunService.Heartbeat:Connect(function(dt)
+            -- berhenti total saat menu ditutup / di-destroy
+            if not shadowHost.Visible then return end
+            acc += dt
+            if acc < interval then return end
+            local step = acc
+            acc = 0
+            for _, p in ipairs(dots) do
+                p.t += step
+                p.y -= p.speed * step
+                if p.y < -0.05 then resetDot(p, true) end
+                local x = p.x + math.sin(p.t * p.freq * 2) * p.sway
+                p.frame.Position = UDim2.fromScale(x, p.y)
+            end
+        end)
+        ctx.Cleanup:AddConnection(conn)
+    end
+
     local sideW = dpiCfg.CompactMobile and 58 or 184
     local sidebar = ui.Create("Frame", {
         Name = "FloatingSidebar",
