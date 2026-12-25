@@ -679,6 +679,43 @@ function Lib.new(opts)
 				end)
 			end
 
+			-- Ganti daftar pilihan dropdown (misalnya daftar config yang berubah)
+			local function rebuildOptions(list)
+				for _, ob in ipairs(optionBtns) do
+					ob:Destroy()
+				end
+				optionBtns = {}
+				options = list
+				for i, opt in ipairs(list) do
+					local ob = new("TextButton", {
+						Size = UDim2.new(1, -24, 0, 28),
+						Position = UDim2.fromOffset(12, 40 + (i - 1) * 30),
+						BackgroundColor3 = THEME.Dark,
+						BackgroundTransparency = 0.1,
+						BorderSizePixel = 0,
+						Text = tostring(opt),
+						TextColor3 = THEME.Text,
+						TextSize = 12,
+						Font = Enum.Font.GothamMedium,
+						AutoButtonColor = false,
+						Visible = false,
+						ZIndex = 3,
+					}, c)
+					corner(ob, 7)
+					optionBtns[i] = ob
+					ob.MouseButton1Click:Connect(function()
+						itemApi.Set(opt)
+						callback(opt)
+					end)
+				end
+			end
+
+			function itemApi.Refresh(list)
+				rebuildOptions(list or {})
+				open = false
+				c.Size = UDim2.new(1, 0, 0, 40)
+			end
+
 			local function setOpen(v)
 				open = v
 				for _, ob in ipairs(optionBtns) do
