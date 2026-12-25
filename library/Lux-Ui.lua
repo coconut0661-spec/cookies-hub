@@ -1044,7 +1044,7 @@ function Notification:Push(opts)
         TextColor3 = T.TextPrimary,
         TextXAlignment = Enum.TextXAlignment.Left,
         TextTruncate = Enum.TextTruncate.AtEnd,
-        Text = tostring(opts.Title or "KINON HUB"),
+        Text = tostring(opts.Title or "LUX"),
     }, toast)
 
     ui.Create("TextLabel", {
@@ -3224,7 +3224,7 @@ function Window.new(ctx, opts)
         TextSize = 14,
         TextColor3 = T.TextPrimary,
         TextXAlignment = Enum.TextXAlignment.Left,
-        Text = 'KINON<font color="#E6E6E6"> HUB</font>',
+        Text = 'LUX<font color="#E6E6E6"> UI</font>',
         Visible = not dpiCfg.CompactMobile,
         ZIndex = 6,
     }, brandBox)
@@ -3290,7 +3290,7 @@ function Window.new(ctx, opts)
         TextColor3 = T.TextPrimary,
         TextXAlignment = Enum.TextXAlignment.Left,
         TextTruncate = Enum.TextTruncate.AtEnd,
-        Text = tostring((lp and lp.Name) or "Kinon"),
+        Text = tostring((lp and lp.Name) or "Lux"),
         ZIndex = 6,
     }, statusCard)
 
@@ -3302,7 +3302,7 @@ function Window.new(ctx, opts)
         TextSize = 10,
         TextColor3 = T.TextMuted,
         TextXAlignment = Enum.TextXAlignment.Left,
-        Text = "KINON CLIENT · ACTIVE",
+        Text = "LUX CLIENT · ACTIVE",
         ZIndex = 6,
     }, statusCard)
 
@@ -3355,7 +3355,7 @@ function Window.new(ctx, opts)
         TextColor3 = T.TextMuted,
         TextXAlignment = Enum.TextXAlignment.Left,
         TextTruncate = Enum.TextTruncate.AtEnd,
-        Text = "KINON HUB  /  MODULE WORKSPACE",
+        Text = "LUX UI  /  MODULE WORKSPACE",
         ZIndex = 7,
     }, header)
 
@@ -3765,7 +3765,7 @@ function Window:_Select(tab)
     self._activeTabTitle.Text = tab.Title
     self._activeTabTitle.Position = UDim2.fromOffset(24, 5)
     anim.Tween(self._activeTabTitle, { Position = UDim2.fromOffset(14, 5) }, 0.20, Enum.EasingStyle.Quint)
-    self._activeTabDesc.Text = tab.Description or "KINON HUB · MONOCHROME INTERFACE"
+    self._activeTabDesc.Text = tab.Description or "LUX UI · MONOCHROME INTERFACE"
     if self._applySearchFilter then pcall(self._applySearchFilter) end
 end
 
@@ -3979,14 +3979,14 @@ TAB.Paragraph   = TAB.CreateParagraph
 
 return Window
     end)()
-    __DwagUIModules.Library = (function()
+    __DwagUIModules.Lux = (function()
 
-local Library = {}
-Library.__index = Library
-Library.Version = "4.0.0"
-Library.ThemeName = "Kinon Obsidian Mono Glass"
+local Lux = {}
+Lux.__index = Lux
+Lux.Version = "4.0.0"
+Lux.ThemeName = "Lux Obsidian Mono Glass"
 
-function Library.new(modules, externalState)
+function Lux.new(modules, externalState)
     local cleanup = modules.Cleanup.new()
     local themeManager = modules.ThemeManager.new(modules.Theme, modules.Animation)
     local inputManager = modules.InputManager.new(cleanup)
@@ -4005,7 +4005,7 @@ function Library.new(modules, externalState)
         Section        = modules.Section,
         Notification   = nil,
         KeybindManager = nil,
-    }, Library)
+    }, Lux)
 
     self.Notification = modules.Notification.new(self)
     self.KeybindManager = modules.KeybindManager.new(cleanup, inputManager, function(bindId, keyName, conflicts)
@@ -4019,7 +4019,7 @@ function Library.new(modules, externalState)
     return self
 end
 
-function Library:CreateWindow(opts)
+function Lux:CreateWindow(opts)
     opts = opts or {}
     if opts.Theme and self.Theme.Presets[opts.Theme] then
         self.ThemeManager:ApplyPreset(opts.Theme)
@@ -4027,29 +4027,29 @@ function Library:CreateWindow(opts)
     return self._modules.Window.new(self, opts)
 end
 
-function Library:Notify(opts)
+function Lux:Notify(opts)
     if self.Notification then
         self.Notification:Push(opts)
     end
 end
 
-function Library:SetAccentColor(color3)
+function Lux:SetAccentColor(color3)
     self.ThemeManager:SetAccent(color3)
 end
 
-function Library:SetTheme(presetName)
+function Lux:SetTheme(presetName)
     return self.ThemeManager:ApplyPreset(presetName)
 end
 
-function Library:SetAnimationsEnabled(enabled)
+function Lux:SetAnimationsEnabled(enabled)
     self.Animation.SetEnabled(enabled)
 end
 
-function Library:SetNotificationsEnabled(enabled)
+function Lux:SetNotificationsEnabled(enabled)
     if self.Notification then self.Notification:SetEnabled(enabled) end
 end
 
-function Library:AddTheme(name, tokens)
+function Lux:AddTheme(name, tokens)
     if type(name) == "string" and type(tokens) == "table" then
         self.Theme.Presets[name] = tokens
         return true
@@ -4057,11 +4057,19 @@ function Library:AddTheme(name, tokens)
     return false
 end
 
-function Library:GetCapabilities()
+function Lux:GetThemes()
+    local list = {}
+    for name in pairs(self.Theme.Presets) do table.insert(list, name) end
+    table.sort(list)
+    return list
+end
+
+function Lux:GetCapabilities()
     return self.Backend.DetectCapabilities()
 end
 
-return Library
+return Lux
     end)()
+
 
 return __DwagUIModules
