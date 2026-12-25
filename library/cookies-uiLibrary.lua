@@ -775,7 +775,8 @@ function Lib.new(opts)
 		local tabIcon = nil
 		if hasIcon then
 			tabIcon = makeIcon(tabBtn, iconName, 14, THEME.Muted)
-			tabIcon.Position = UDim2.new(0, 10, 0.5, -7)
+			tabIcon.AnchorPoint = Vector2.new(0, 0.5)
+			tabIcon.Position = UDim2.new(0, 10, 0.5, 0)
 		end
 
 		local page = new("ScrollingFrame", {
@@ -868,9 +869,8 @@ function Lib.new(opts)
 	-- ================= Kartu profil (kiri bawah) =================
 	local profileCard = new("Frame", {
 		Name = "Profile",
-		Visible = false,
-		Position = UDim2.new(0, 8, 1, -54),
-		Size = UDim2.new(0, 170, 0, 46),
+		Position = UDim2.new(0, 10, 1, -54),
+		Size = UDim2.new(0, 116, 0, 46),
 		BackgroundColor3 = THEME.Surface,
 		BackgroundTransparency = 0.1,
 		BorderSizePixel = 0,
@@ -925,6 +925,7 @@ function Lib.new(opts)
 		end
 		tabBar.Visible = not v
 		pagesHolder.Visible = not v
+		profileCard.Visible = not v
 		resizeGrip.Visible = not v
 		minBtn.Text = v and "+" or "-"
 	end
