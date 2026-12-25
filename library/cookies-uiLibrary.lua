@@ -1221,7 +1221,7 @@ function Lib.new(opts)
 	}, screen)
 	corner(menuBtn, 22)
 	stroke(menuBtn)
-	local menuIcon = makeIcon(menuBtn, "layers", 20, THEME.Text)
+	local menuIcon = makeIcon(menuBtn, "rbxassetid://82128348172746", 20, THEME.Text)
 	menuIcon.Position = UDim2.new(0.5, -10, 0.5, -10)
 	menuIcon.ZIndex = 11
 
