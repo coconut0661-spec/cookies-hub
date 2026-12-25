@@ -776,7 +776,7 @@ function Lib.new(opts)
 		if hasIcon then
 			tabIcon = makeIcon(tabBtn, iconName, 14, THEME.Muted)
 			tabIcon.AnchorPoint = Vector2.new(0, 0.5)
-			tabIcon.Position = UDim2.new(0, 10, 0.5, 0)
+			tabIcon.Position = UDim2.fromOffset(10, 16)
 		end
 
 		local page = new("ScrollingFrame", {
