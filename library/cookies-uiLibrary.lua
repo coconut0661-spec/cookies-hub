@@ -313,29 +313,29 @@ function Lib.new(opts)
 	local closeBtn = headerBtn("X", -36)
 
 	-- ================= Tab Bar =================
+	-- Sidebar vertikal di kiri (gaya referensi)
 	local tabBar = new("ScrollingFrame", {
 		Name = "TabBar",
-		Position = UDim2.fromOffset(12, 56),
-		Size = UDim2.new(1, -24, 0, 32),
+		Position = UDim2.fromOffset(10, 58),
+		Size = UDim2.new(0, 116, 1, -120),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ScrollBarThickness = 0,
-		ScrollingDirection = Enum.ScrollingDirection.X,
-		AutomaticCanvasSize = Enum.AutomaticSize.X,
+		ScrollingDirection = Enum.ScrollingDirection.Y,
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		CanvasSize = UDim2.new(),
 		ZIndex = 3,
 	}, main)
 	new("UIListLayout", {
-		FillDirection = Enum.FillDirection.Horizontal,
-		Padding = UDim.new(0, 6),
+		FillDirection = Enum.FillDirection.Vertical,
+		Padding = UDim.new(0, 4),
 		SortOrder = Enum.SortOrder.LayoutOrder,
-		VerticalAlignment = Enum.VerticalAlignment.Center,
 	}, tabBar)
 
 	local pagesHolder = new("Frame", {
 		Name = "Pages",
-		Position = UDim2.fromOffset(12, 94),
-		Size = UDim2.new(1, -24, 1, -150),
+		Position = UDim2.fromOffset(134, 58),
+		Size = UDim2.new(1, -146, 1, -70),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ZIndex = 2,
@@ -739,24 +739,24 @@ function Lib.new(opts)
 	local function addTab(name)
 		local tabBtn = new("TextButton", {
 			Name = "Tab_" .. tostring(name),
-			Size = UDim2.fromOffset(0, 26),
-			AutomaticSize = Enum.AutomaticSize.X,
+			Size = UDim2.new(1, 0, 0, 32),
 			BackgroundColor3 = THEME.Surface,
 			BackgroundTransparency = 0.1,
 			BorderSizePixel = 0,
 			Text = tostring(name),
 			TextColor3 = THEME.Muted,
 			TextSize = 12,
+			TextXAlignment = Enum.TextXAlignment.Left,
 			Font = Enum.Font.GothamBold,
 			AutoButtonColor = false,
 			LayoutOrder = #tabs + 1,
 			ZIndex = 3,
 		}, tabBar)
-		corner(tabBtn, 7)
+		corner(tabBtn, 8)
 		stroke(tabBtn)
 		new("UIPadding", {
-			PaddingLeft = UDim.new(0, 10),
-			PaddingRight = UDim.new(0, 10),
+			PaddingLeft = UDim.new(0, 12),
+			PaddingRight = UDim.new(0, 8),
 		}, tabBtn)
 
 		local page = new("ScrollingFrame", {
