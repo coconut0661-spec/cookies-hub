@@ -740,7 +740,7 @@ function Lib.new(opts)
 		local tabBtn = new("TextButton", {
 			Name = "Tab_" .. tostring(name),
 			Size = UDim2.fromOffset(0, 26),
-			AutomaticSize = Enum.Size.X,
+			AutomaticSize = Enum.AutomaticSize.X,
 			BackgroundColor3 = THEME.Surface,
 			BackgroundTransparency = 0.1,
 			BorderSizePixel = 0,
