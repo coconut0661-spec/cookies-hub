@@ -45,6 +45,14 @@ function Lib.new(opts)
 			Muted = Color3.fromRGB(150, 138, 175),
 			Dark = Color3.fromRGB(14, 10, 22),
 		},
+		["Rainbow"] = {
+			Bg = Color3.fromRGB(12, 12, 16),
+			Surface = Color3.fromRGB(24, 24, 32),
+			Stroke = Color3.fromRGB(70, 70, 90),
+			Text = Color3.fromRGB(245, 245, 250),
+			Muted = Color3.fromRGB(160, 160, 180),
+			Dark = Color3.fromRGB(12, 12, 16),
+		},
 		["Emerald"] = {
 			Bg = Color3.fromRGB(8, 16, 13),
 			Surface = Color3.fromRGB(16, 30, 25),
@@ -92,17 +100,18 @@ function Lib.new(opts)
 	end
 
 	local function stroke(o)
-		new("UIStroke", {Color = THEME.Stroke, Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}, o)
+		return new("UIStroke", {Color = THEME.Stroke, Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}, o)
 	end
 
 	local function makeIcon(parent, name, size, color)
 		local d = ICONS[name]
+		local isRaw = type(name) == "string" and string.sub(name, 1, 13) == "rbxassetid://"
 		return new("ImageLabel", {
 			BackgroundTransparency = 1,
 			Size = UDim2.fromOffset(size, size),
-			Image = d and d[1] or "",
+			Image = d and d[1] or (isRaw and name) or "",
 			ImageRectOffset = d and Vector2.new(d[2], d[3]) or Vector2.new(0, 0),
-			ImageRectSize = Vector2.new(128, 128),
+			ImageRectSize = isRaw and Vector2.new(0, 0) or Vector2.new(128, 128),
 			ImageColor3 = color or THEME.Text,
 			ScaleType = Enum.ScaleType.Fit,
 			ZIndex = 2,
@@ -160,7 +169,7 @@ function Lib.new(opts)
 		ClipsDescendants = true,
 	}, screen)
 	corner(main, 14)
-	stroke(main)
+	local mainStroke = stroke(main)
 
 	local expandedW, expandedH = W, H
 	local minimized = false
@@ -349,6 +358,9 @@ function Lib.new(opts)
 			local selected = (t == activeTab)
 			t.button.BackgroundColor3 = selected and THEME.Text or THEME.Surface
 			t.button.TextColor3 = selected and THEME.Dark or THEME.Muted
+			if t.icon then
+				t.icon.ImageColor3 = selected and THEME.Dark or THEME.Muted
+			end
 			t.page.Visible = selected
 		end
 	end
@@ -736,7 +748,8 @@ function Lib.new(opts)
 		}
 	end
 
-	local function addTab(name)
+	local function addTab(name, iconName)
+		local hasIcon = iconName ~= nil and (ICONS[iconName] ~= nil or string.sub(tostring(iconName), 1, 13) == "rbxassetid://")
 		local tabBtn = new("TextButton", {
 			Name = "Tab_" .. tostring(name),
 			Size = UDim2.new(1, 0, 0, 32),
@@ -755,9 +768,15 @@ function Lib.new(opts)
 		corner(tabBtn, 8)
 		stroke(tabBtn)
 		new("UIPadding", {
-			PaddingLeft = UDim.new(0, 12),
+			PaddingLeft = UDim.new(0, hasIcon and 32 or 12),
 			PaddingRight = UDim.new(0, 8),
 		}, tabBtn)
+
+		local tabIcon = nil
+		if hasIcon then
+			tabIcon = makeIcon(tabBtn, iconName, 14, THEME.Muted)
+			tabIcon.Position = UDim2.new(0, 10, 0.5, -7)
+		end
 
 		local page = new("ScrollingFrame", {
 			Name = "Page_" .. tostring(name),
@@ -778,6 +797,7 @@ function Lib.new(opts)
 			name = tostring(name),
 			button = tabBtn,
 			page = page,
+			icon = tabIcon,
 		}
 		table.insert(tabs, entry)
 
@@ -848,6 +868,7 @@ function Lib.new(opts)
 	-- ================= Kartu profil (kiri bawah) =================
 	local profileCard = new("Frame", {
 		Name = "Profile",
+		Visible = false,
 		Position = UDim2.new(0, 8, 1, -54),
 		Size = UDim2.new(0, 170, 0, 46),
 		BackgroundColor3 = THEME.Surface,
@@ -904,7 +925,6 @@ function Lib.new(opts)
 		end
 		tabBar.Visible = not v
 		pagesHolder.Visible = not v
-		profileCard.Visible = not v
 		resizeGrip.Visible = not v
 		minBtn.Text = v and "+" or "-"
 	end
@@ -1081,6 +1101,26 @@ function Lib.new(opts)
 		end
 	end))
 
+	-- ================= Rainbow theme (animasi) =================
+	table.insert(connections, RunService.RenderStepped:Connect(function()
+		if currentTheme ~= "Rainbow" then
+			if mainStroke.Color ~= THEME.Stroke then
+				mainStroke.Color = THEME.Stroke
+			end
+			return
+		end
+		local c = Color3.fromHSV((os.clock() * 0.25) % 1, 0.75, 1)
+		mainStroke.Color = c
+		for _, t in ipairs(tabs) do
+			if t == activeTab then
+				t.button.BackgroundColor3 = c
+				if t.icon then
+					t.icon.ImageColor3 = THEME.Dark
+				end
+			end
+		end
+	end))
+
 	-- ================= Mulai =================
 	if CONFIG.Welcome ~= false then
 		notify("Cookies Hub", "UI berhasil dimuat.", "bell", 5)
@@ -1089,8 +1129,8 @@ function Lib.new(opts)
 	-- ================= API window =================
 	local api = {}
 
-	function api:addTab(name)
-		return addTab(name)
+	function api:addTab(name, iconName)
+		return addTab(name, iconName)
 	end
 
 	function api:applyTheme(name)
