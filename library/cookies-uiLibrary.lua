@@ -1,0 +1,1034 @@
+--[[
+    Cookies Hub - UI
+    Mandiri (tanpa library), ringan untuk mobile.
+
+    Cara pakai (contoh):
+      local Lib = loadstring(game:HttpGet("LINK_RAW"))()
+      local Window = Lib.new({ Title = "COOKIES", TitleSuffix = " HUB", DefaultTheme = "Obsidian" })
+      Window:addSection("General")
+      Window:addToggle("Auto Farm", false, function(v) print(v) end)
+
+    Opsi Lib.new(...): Title, TitleSuffix, Subtitle, Background, BackgroundTransparency,
+                       ParticleCount, ParticleFPS, MenuKey, DefaultTheme, Welcome
+
+    Komponen (pakai tanda titik dua ":"):
+      addSection(judul)
+      addToggle(nama, default, callback)        -> punya :Set(bool) dan :Get()
+      addSlider(nama, min, max, default, step, suffix, callback) -> punya :Set(angka) dan :Get()
+      addButton(teks, callback)
+      applyTheme(namaTema)                      -> "Obsidian" | "Midnight Violet" | "Emerald"
+]]
+
+local Lib = {}
+
+function Lib.new(opts)
+    opts = opts or {}
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+
+local LP = Players.LocalPlayer
+local CAM = workspace.CurrentCamera
+local IS_MOBILE = UIS.TouchEnabled and not UIS.KeyboardEnabled
+
+-- ================= Config =================
+local CONFIG = {
+    Title = "COOKIES",
+    TitleSuffix = " HUB",
+    Subtitle = "https://discord.gg/jX9eVnreV",
+    Background = "rbxassetid://126211561293395", -- kosongkan ("") kalau tidak mau background
+    BackgroundTransparency = 0.6,
+    ParticleCount = IS_MOBILE and 10 or 20,
+    ParticleFPS = IS_MOBILE and 20 or 30,
+    MenuKey = Enum.KeyCode.RightShift,
+    DefaultTheme = "Obsidian",
+}
+for k, v in pairs(opts or {}) do
+    CONFIG[k] = v
+end
+
+-- ================= Tema =================
+local PRESETS = {
+    ["Obsidian"] = {
+        Bg = Color3.fromRGB(12, 12, 14),
+        Surface = Color3.fromRGB(22, 22, 26),
+        Stroke = Color3.fromRGB(44, 44, 52),
+        Text = Color3.fromRGB(237, 237, 240),
+        Muted = Color3.fromRGB(138, 138, 150),
+        Dark = Color3.fromRGB(12, 12, 14),
+    },
+    ["Midnight Violet"] = {
+        Bg = Color3.fromRGB(14, 10, 22),
+        Surface = Color3.fromRGB(28, 22, 40),
+        Stroke = Color3.fromRGB(60, 46, 84),
+        Text = Color3.fromRGB(240, 236, 250),
+        Muted = Color3.fromRGB(150, 138, 175),
+        Dark = Color3.fromRGB(14, 10, 22),
+    },
+    ["Emerald"] = {
+        Bg = Color3.fromRGB(8, 16, 13),
+        Surface = Color3.fromRGB(16, 30, 25),
+        Stroke = Color3.fromRGB(38, 66, 56),
+        Text = Color3.fromRGB(232, 246, 240),
+        Muted = Color3.fromRGB(130, 170, 152),
+        Dark = Color3.fromRGB(8, 16, 13),
+    },
+}
+local THEME_ORDER = {"Obsidian", "Midnight Violet", "Emerald"}
+if not PRESETS[CONFIG.DefaultTheme] then CONFIG.DefaultTheme = "Obsidian" end
+local currentTheme = CONFIG.DefaultTheme
+
+local THEME = {}
+for k, v in pairs(PRESETS[currentTheme]) do
+    THEME[k] = v
+end
+
+-- ================= Icon (atlas) =================
+-- nama = {spritesheet, posisiX, posisiY}
+local ICONS = {
+    ["layers"] = {"rbxassetid://81914421960723", 768, 512},
+    ["bell"] = {"rbxassetid://133454478968909", 768, 640},
+    ["play"] = {"rbxassetid://120220597097660", 0, 384},
+    ["star"] = {"rbxassetid://72166980445410", 768, 256},
+}
+
+-- ================= Helper =================
+local connections = {}
+
+local function new(class, props, parent)
+    local o = Instance.new(class)
+    for k, v in pairs(props or {}) do
+        o[k] = v
+    end
+    if parent then
+        o.Parent = parent
+    end
+    return o
+end
+
+local function corner(o, r)
+    new("UICorner", {CornerRadius = UDim.new(0, r)}, o)
+end
+
+local function stroke(o)
+    new("UIStroke", {Color = THEME.Stroke, Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}, o)
+end
+
+local function makeIcon(parent, name, size, color)
+    local d = ICONS[name]
+    return new("ImageLabel", {
+        BackgroundTransparency = 1,
+        Size = UDim2.fromOffset(size, size),
+        Image = d and d[1] or "",
+        ImageRectOffset = d and Vector2.new(d[2], d[3]) or Vector2.new(0, 0),
+        ImageRectSize = Vector2.new(128, 128),
+        ImageColor3 = color or THEME.Text,
+        ScaleType = Enum.ScaleType.Fit,
+        ZIndex = 2,
+    }, parent)
+end
+
+local function label(parent, text, props)
+    local p = {
+        BackgroundTransparency = 1,
+        Text = text,
+        Font = Enum.Font.GothamMedium,
+        TextSize = 13,
+        TextColor3 = THEME.Text,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextTruncate = Enum.TextTruncate.AtEnd,
+        Size = UDim2.new(1, -24, 0, 18),
+        Position = UDim2.fromOffset(12, 10),
+        ZIndex = 2,
+    }
+    for k, v in pairs(props or {}) do
+        p[k] = v
+    end
+    return new("TextLabel", p, parent)
+end
+
+-- ================= GUI =================
+local guiParent = (typeof(gethui) == "function" and gethui()) or LP:WaitForChild("PlayerGui")
+local old = guiParent:FindFirstChild("CookiesHub")
+if old then old:Destroy() end
+
+local vp = CAM and CAM.ViewportSize or Vector2.new(800, 600)
+local W = math.floor(math.min(420, vp.X - 24))
+local H = math.floor(math.min(340, vp.Y - 72))
+local minW = math.min(300, W)
+local minH = 260
+
+local screen = new("ScreenGui", {
+    Name = "CookiesHub",
+    ResetOnSpawn = false,
+    IgnoreGuiInset = true,
+    ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+    DisplayOrder = 50,
+}, guiParent)
+
+local main = new("Frame", {
+    Name = "Main",
+    Size = UDim2.fromOffset(W, H),
+    AnchorPoint = Vector2.new(0.5, 0.5),
+    Position = UDim2.fromScale(0.5, 0.5),
+    BackgroundColor3 = THEME.Bg,
+    BackgroundTransparency = 0.05,
+    BorderSizePixel = 0,
+    ClipsDescendants = true,
+}, screen)
+corner(main, 14)
+stroke(main)
+
+local expandedW, expandedH = W, H
+local minimized = false
+
+-- background (ZIndex 0, paling belakang)
+if CONFIG.Background ~= "" then
+    new("ImageLabel", {
+        Name = "Background",
+        Size = UDim2.fromScale(1, 1),
+        BackgroundTransparency = 1,
+        Image = CONFIG.Background,
+        ImageTransparency = CONFIG.BackgroundTransparency,
+        ScaleType = Enum.ScaleType.Crop,
+        ZIndex = 0,
+    }, main)
+end
+
+-- ================= Partikel (ringan) =================
+local particleHolder = new("Frame", {
+    Name = "Particles",
+    Size = UDim2.fromScale(1, 1),
+    BackgroundTransparency = 1,
+    ZIndex = 1,
+}, main)
+
+local particles = {}
+
+local function resetParticle(p, fromBottom)
+    p.x = math.random() * 0.96 + 0.02
+    p.y = fromBottom and 1.05 or math.random()
+    p.speed = 0.03 + math.random() * 0.05
+    p.t = math.random() * 6
+end
+
+for i = 1, CONFIG.ParticleCount do
+    local size = IS_MOBILE and 2 or math.random(2, 3)
+    local dot = new("Frame", {
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Size = UDim2.fromOffset(size, size),
+        BackgroundColor3 = THEME.Text,
+        BackgroundTransparency = 0.45 + math.random() * 0.3,
+        BorderSizePixel = 0,
+        ZIndex = 1,
+    }, particleHolder)
+    corner(dot, 99)
+    local p = {frame = dot}
+    resetParticle(p, false)
+    particles[i] = p
+end
+
+local particleAcc = 0
+local particleInterval = 1 / CONFIG.ParticleFPS
+table.insert(connections, RunService.Heartbeat:Connect(function(dt)
+    -- berhenti saat menu ditutup, supaya tidak makan performa
+    if not main.Visible or not particleHolder.Visible then return end
+    particleAcc = particleAcc + dt
+    if particleAcc < particleInterval then return end
+    local step = particleAcc
+    particleAcc = 0
+    for _, p in ipairs(particles) do
+        p.t = p.t + step
+        p.y = p.y - p.speed * step
+        if p.y < -0.05 then
+            resetParticle(p, true)
+        end
+        p.frame.Position = UDim2.fromScale(p.x + math.sin(p.t * 1.2) * 0.01, p.y)
+    end
+end))
+
+-- ================= Unload =================
+local function unload()
+    for _, c in ipairs(connections) do
+        c:Disconnect()
+    end
+    screen:Destroy()
+end
+
+do
+    local g = (typeof(getgenv) == "function" and getgenv()) or _G
+    if typeof(g.__CookiesHubUnload) == "function" then
+        pcall(g.__CookiesHubUnload)
+    end
+    g.__CookiesHubUnload = unload
+end
+
+-- ================= Header =================
+local header = new("Frame", {
+    Name = "Header",
+    Size = UDim2.new(1, 0, 0, 50),
+    BackgroundTransparency = 1,
+    Active = true,
+    ZIndex = 2,
+}, main)
+
+new("TextLabel", {
+    BackgroundTransparency = 1,
+    Position = UDim2.fromOffset(16, 8),
+    Size = UDim2.new(1, -110, 0, 22),
+    RichText = true,
+    Text = "<b>" .. CONFIG.Title .. "</b><font color=\"#8A8A96\">" .. CONFIG.TitleSuffix .. "</font>",
+    TextColor3 = THEME.Text,
+    TextSize = 17,
+    Font = Enum.Font.GothamBold,
+    TextXAlignment = Enum.TextXAlignment.Left,
+    ZIndex = 2,
+}, header)
+
+new("TextLabel", {
+    BackgroundTransparency = 1,
+    Position = UDim2.fromOffset(16, 28),
+    Size = UDim2.new(1, -110, 0, 14),
+    Text = CONFIG.Subtitle,
+    TextColor3 = THEME.Muted,
+    TextSize = 10,
+    Font = Enum.Font.Gotham,
+    TextXAlignment = Enum.TextXAlignment.Left,
+    ZIndex = 2,
+}, header)
+
+new("Frame", {
+    Size = UDim2.new(1, 0, 0, 1),
+    Position = UDim2.fromOffset(0, 50),
+    BackgroundColor3 = THEME.Stroke,
+    BorderSizePixel = 0,
+    ZIndex = 2,
+}, main)
+
+local function headerBtn(text, xOff)
+    local b = new("TextButton", {
+        Size = UDim2.fromOffset(26, 26),
+        Position = UDim2.new(1, xOff, 0, 12),
+        BackgroundColor3 = THEME.Surface,
+        BorderSizePixel = 0,
+        Text = text,
+        TextColor3 = THEME.Text,
+        TextSize = 16,
+        Font = Enum.Font.GothamBold,
+        AutoButtonColor = false,
+        ZIndex = 2,
+    }, header)
+    corner(b, 8)
+    stroke(b)
+    return b
+end
+
+local minBtn = headerBtn("-", -66)
+local closeBtn = headerBtn("X", -36)
+
+-- ================= Area isi (tengah) =================
+local body = new("ScrollingFrame", {
+    Name = "Body",
+    Position = UDim2.fromOffset(12, 60),
+    Size = UDim2.new(1, -24, 1, -116),
+    BackgroundTransparency = 1,
+    BorderSizePixel = 0,
+    ScrollBarThickness = 2,
+    ScrollBarImageColor3 = THEME.Stroke,
+    AutomaticCanvasSize = Enum.AutomaticSize.Y,
+    CanvasSize = UDim2.new(),
+    ZIndex = 2,
+}, main)
+new("UIListLayout", {Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder}, body)
+new("UIPadding", {PaddingRight = UDim.new(0, 6), PaddingBottom = UDim.new(0, 4)}, body)
+
+local orderCounter = 0
+local function nextOrder()
+    orderCounter = orderCounter + 1
+    return orderCounter
+end
+
+-- ================= Komponen =================
+local function card(h)
+    local c = new("Frame", {
+        Size = UDim2.new(1, 0, 0, h),
+        BackgroundColor3 = THEME.Surface,
+        BackgroundTransparency = 0.1,
+        BorderSizePixel = 0,
+        LayoutOrder = nextOrder(),
+        ZIndex = 2,
+    }, body)
+    corner(c, 10)
+    stroke(c)
+    return c
+end
+
+local function addSection(text)
+    new("TextLabel", {
+        BackgroundTransparency = 1,
+        Size = UDim2.new(1, 0, 0, 16),
+        Text = string.upper(text),
+        TextColor3 = THEME.Muted,
+        TextSize = 10,
+        Font = Enum.Font.GothamBold,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        LayoutOrder = nextOrder(),
+        ZIndex = 2,
+    }, body)
+end
+
+local function addToggle(name, default, callback)
+    callback = callback or function() end
+    local c = card(40)
+    label(c, name, {Size = UDim2.new(1, -70, 1, 0), Position = UDim2.fromOffset(12, 0)})
+
+    local sw = new("TextButton", {
+        Size = UDim2.fromOffset(40, 22),
+        Position = UDim2.new(1, -52, 0.5, -11),
+        BorderSizePixel = 0,
+        Text = "",
+        AutoButtonColor = false,
+        ZIndex = 2,
+    }, c)
+    corner(sw, 11)
+
+    local knob = new("Frame", {Size = UDim2.fromOffset(16, 16), BorderSizePixel = 0, ZIndex = 3}, sw)
+    corner(knob, 8)
+
+    local state = default and true or false
+    local api = {}
+
+    local function render()
+        TweenService:Create(sw, TweenInfo.new(0.15), {
+            BackgroundColor3 = state and THEME.Text or THEME.Stroke,
+        }):Play()
+        TweenService:Create(knob, TweenInfo.new(0.15), {
+            Position = state and UDim2.fromOffset(21, 3) or UDim2.fromOffset(3, 3),
+            BackgroundColor3 = state and THEME.Dark or THEME.Muted,
+        }):Play()
+    end
+
+    function api.Set(v, silent)
+        state = v and true or false
+        render()
+        if not silent then
+            callback(state)
+        end
+    end
+
+    function api.Get()
+        return state
+    end
+
+    sw.MouseButton1Click:Connect(function()
+        api.Set(not state)
+    end)
+
+    render()
+    return api
+end
+
+local function addSlider(name, minV, maxV, default, step, suffix, callback)
+    callback = callback or function() end
+    step = math.max(step or 1, 0.0001)
+    local c = card(54)
+    local value = default
+    local valueLbl = label(c, name .. ": " .. value .. (suffix or ""))
+
+    local bar = new("Frame", {
+        Size = UDim2.new(1, -24, 0, 6),
+        Position = UDim2.new(0, 12, 1, -18),
+        BackgroundColor3 = THEME.Stroke,
+        BorderSizePixel = 0,
+        ZIndex = 2,
+    }, c)
+    corner(bar, 3)
+
+    local fill = new("Frame", {
+        Size = UDim2.fromScale((default - minV) / (maxV - minV), 1),
+        BackgroundColor3 = THEME.Text,
+        BorderSizePixel = 0,
+        ZIndex = 3,
+    }, bar)
+    corner(fill, 3)
+
+    local hit = new("TextButton", {
+        Size = UDim2.new(1, 0, 0, 24),
+        Position = UDim2.new(0, 0, 0.5, -12),
+        BackgroundTransparency = 1,
+        Text = "",
+        AutoButtonColor = false,
+        ZIndex = 4,
+    }, bar)
+
+    local dragging = false
+    local api = {}
+
+    local function setValue(v, silent)
+        value = math.clamp(minV + math.floor((v - minV) / step + 0.5) * step, minV, maxV)
+        fill.Size = UDim2.fromScale((value - minV) / (maxV - minV), 1)
+        valueLbl.Text = name .. ": " .. value .. (suffix or "")
+        if not silent then
+            callback(value)
+        end
+    end
+
+    local function setFromX(x)
+        local rel = math.clamp((x - bar.AbsolutePosition.X) / math.max(bar.AbsoluteSize.X, 1), 0, 1)
+        setValue(minV + (maxV - minV) * rel)
+    end
+
+    function api.Set(v, silent)
+        setValue(v, silent)
+    end
+
+    function api.Get()
+        return value
+    end
+
+    hit.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = true
+            setFromX(input.Position.X)
+        end
+    end)
+    table.insert(connections, UIS.InputChanged:Connect(function(input)
+        if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+            setFromX(input.Position.X)
+        end
+    end))
+    table.insert(connections, UIS.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = false
+        end
+    end))
+
+    return api
+end
+
+local function addButton(text, callback)
+    callback = callback or function() end
+    local b = new("TextButton", {
+        Size = UDim2.new(1, 0, 0, 36),
+        BackgroundColor3 = THEME.Surface,
+        BackgroundTransparency = 0.1,
+        BorderSizePixel = 0,
+        Text = text,
+        TextColor3 = THEME.Text,
+        TextSize = 13,
+        Font = Enum.Font.GothamMedium,
+        AutoButtonColor = false,
+        LayoutOrder = nextOrder(),
+        ZIndex = 2,
+    }, body)
+    corner(b, 10)
+    stroke(b)
+    b.MouseButton1Click:Connect(callback)
+    return b
+end
+
+local function addLabel(text)
+    local c = card(34)
+    label(c, text, {
+        Size = UDim2.new(1, -24, 1, 0),
+        Position = UDim2.fromOffset(12, 0),
+        TextColor3 = THEME.Muted,
+        TextSize = 12,
+        TextWrapped = true,
+        TextYAlignment = Enum.TextYAlignment.Center,
+    })
+end
+
+local function addDropdown(name, options, default, callback)
+    callback = callback or function() end
+    local c = card(40)
+    c.ClipsDescendants = true
+    local current = default or options[1]
+    local open = false
+    local api = {}
+
+    label(c, name, {Size = UDim2.new(0.5, -12, 0, 40), Position = UDim2.fromOffset(12, 0), TextYAlignment = Enum.TextYAlignment.Center})
+    local valueLbl = label(c, tostring(current) .. "  v", {
+        Size = UDim2.new(0.5, -24, 0, 40),
+        Position = UDim2.new(0.5, 0, 0, 0),
+        TextXAlignment = Enum.TextXAlignment.Right,
+        TextColor3 = THEME.Muted,
+        TextYAlignment = Enum.TextYAlignment.Center,
+    })
+
+    local head = new("TextButton", {
+        Size = UDim2.new(1, 0, 0, 40),
+        BackgroundTransparency = 1,
+        Text = "",
+        AutoButtonColor = false,
+        ZIndex = 4,
+    }, c)
+
+    local optionBtns = {}
+    for i, opt in ipairs(options) do
+        local ob = new("TextButton", {
+            Size = UDim2.new(1, -24, 0, 28),
+            Position = UDim2.fromOffset(12, 40 + (i - 1) * 30),
+            BackgroundColor3 = THEME.Dark,
+            BackgroundTransparency = 0.1,
+            BorderSizePixel = 0,
+            Text = tostring(opt),
+            TextColor3 = THEME.Text,
+            TextSize = 12,
+            Font = Enum.Font.GothamMedium,
+            AutoButtonColor = false,
+            Visible = false,
+            ZIndex = 3,
+        }, c)
+        corner(ob, 7)
+        optionBtns[i] = ob
+        ob.MouseButton1Click:Connect(function()
+            api.Set(opt)
+            callback(opt)
+        end)
+    end
+
+    local function setOpen(v)
+        open = v
+        for _, ob in ipairs(optionBtns) do
+            ob.Visible = open
+        end
+        c.Size = UDim2.new(1, 0, 0, open and (40 + #options * 30 + 6) or 40)
+    end
+
+    function api.Set(v)
+        current = v
+        valueLbl.Text = tostring(v) .. "  v"
+        setOpen(false)
+    end
+
+    function api.Get()
+        return current
+    end
+
+    head.MouseButton1Click:Connect(function()
+        setOpen(not open)
+    end)
+
+    return api
+end
+
+local function addTextbox(name, placeholder, default, callback)
+    callback = callback or function() end
+    local c = card(40)
+    label(c, name, {Size = UDim2.new(0.5, -12, 1, 0), Position = UDim2.fromOffset(12, 0), TextYAlignment = Enum.TextYAlignment.Center})
+
+    local box = new("TextBox", {
+        Size = UDim2.new(0.5, -18, 0, 26),
+        Position = UDim2.new(0.5, 0, 0.5, -13),
+        BackgroundColor3 = THEME.Dark,
+        BorderSizePixel = 0,
+        Text = default or "",
+        PlaceholderText = placeholder or "",
+        PlaceholderColor3 = THEME.Muted,
+        TextColor3 = THEME.Text,
+        TextSize = 12,
+        Font = Enum.Font.Gotham,
+        ClearTextOnFocus = false,
+        ZIndex = 2,
+    }, c)
+    corner(box, 7)
+    box.FocusLost:Connect(function(enterPressed)
+        callback(box.Text, enterPressed)
+    end)
+
+    local api = {}
+    function api.Set(v)
+        box.Text = tostring(v)
+    end
+    function api.Get()
+        return box.Text
+    end
+    return api
+end
+
+local function addKeybind(name, default, callback)
+    callback = callback or function() end
+    local key = default
+    local listening = false
+    local c = card(40)
+    label(c, name, {Size = UDim2.new(1, -124, 1, 0), Position = UDim2.fromOffset(12, 0), TextYAlignment = Enum.TextYAlignment.Center})
+
+    local btn = new("TextButton", {
+        Size = UDim2.fromOffset(100, 24),
+        Position = UDim2.new(1, -112, 0.5, -12),
+        BackgroundColor3 = THEME.Dark,
+        BorderSizePixel = 0,
+        Text = key and key.Name or "NONE",
+        TextColor3 = THEME.Text,
+        TextSize = 11,
+        Font = Enum.Font.GothamMedium,
+        AutoButtonColor = false,
+        ZIndex = 2,
+    }, c)
+    corner(btn, 7)
+
+    btn.MouseButton1Click:Connect(function()
+        listening = true
+        btn.Text = "..."
+    end)
+
+    table.insert(connections, UIS.InputBegan:Connect(function(input, gp)
+        if listening and input.UserInputType == Enum.UserInputType.Keyboard then
+            listening = false
+            if input.KeyCode == Enum.KeyCode.Escape then
+                key = nil
+            else
+                key = input.KeyCode
+            end
+            btn.Text = key and key.Name or "NONE"
+            return
+        end
+        if not gp and key and input.KeyCode == key then
+            callback(key)
+        end
+    end))
+
+    local api = {}
+    function api.Get()
+        return key
+    end
+    return api
+end
+
+-- ================= Ganti tema (ubah warna semua elemen yang sudah ada) =================
+local function applyTheme(name)
+    local target = PRESETS[name]
+    if not target then return end
+
+    -- pasangan warna lama -> baru
+    local pairsList = {}
+    for k, newColor in pairs(target) do
+        if THEME[k] then
+            table.insert(pairsList, {THEME[k], newColor})
+        end
+    end
+
+    local function remap(c)
+        for _, pr in ipairs(pairsList) do
+            if c == pr[1] then return pr[2] end
+        end
+        return nil
+    end
+
+    local function fix(inst)
+        for _, prop in ipairs({"BackgroundColor3", "TextColor3", "ImageColor3", "Color"}) do
+            local ok, c = pcall(function() return inst[prop] end)
+            if ok and typeof(c) == "Color3" then
+                local nc = remap(c)
+                if nc then
+                    pcall(function() inst[prop] = nc end)
+                end
+            end
+        end
+    end
+
+    fix(screen)
+    for _, inst in ipairs(screen:GetDescendants()) do
+        fix(inst)
+    end
+
+    for k, v in pairs(target) do
+        THEME[k] = v
+    end
+    currentTheme = name
+end
+
+-- ================= Kartu profil (kiri bawah) =================
+local profileCard = new("Frame", {
+    Name = "Profile",
+    Position = UDim2.new(0, 8, 1, -54),
+    Size = UDim2.new(0, 170, 0, 46),
+    BackgroundColor3 = THEME.Surface,
+    BackgroundTransparency = 0.1,
+    BorderSizePixel = 0,
+    ZIndex = 2,
+}, main)
+corner(profileCard, 10)
+stroke(profileCard)
+
+local avatar = new("ImageLabel", {
+    Name = "Avatar",
+    Size = UDim2.fromOffset(34, 34),
+    Position = UDim2.fromOffset(6, 6),
+    BackgroundColor3 = THEME.Dark,
+    BorderSizePixel = 0,
+    ZIndex = 3,
+}, profileCard)
+corner(avatar, 17)
+task.spawn(function()
+    local ok, img = pcall(function()
+        return Players:GetUserThumbnailAsync(LP.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size100x100)
+    end)
+    if ok and avatar.Parent and img then
+        avatar.Image = img
+    end
+end)
+
+label(profileCard, LP.DisplayName, {Position = UDim2.fromOffset(48, 8), Size = UDim2.new(1, -54, 0, 16), TextSize = 12, ZIndex = 3})
+label(profileCard, "@" .. LP.Name, {Position = UDim2.fromOffset(48, 24), Size = UDim2.new(1, -54, 0, 14), TextSize = 10, TextColor3 = THEME.Muted, ZIndex = 3})
+
+-- ================= Resize grip =================
+local resizeGrip = new("TextButton", {
+    Name = "Resize",
+    Size = UDim2.fromOffset(20, 20),
+    Position = UDim2.new(1, -22, 1, -22),
+    BackgroundTransparency = 1,
+    Text = "◢",
+    TextColor3 = THEME.Muted,
+    TextSize = 14,
+    Font = Enum.Font.Gotham,
+    AutoButtonColor = false,
+    ZIndex = 5,
+}, main)
+
+-- ================= Minimize, close, resize =================
+local function setMinimized(v)
+    minimized = v
+    if v then
+        expandedW, expandedH = main.Size.X.Offset, main.Size.Y.Offset
+        main.Size = UDim2.fromOffset(expandedW, 50)
+    else
+        main.Size = UDim2.fromOffset(expandedW, expandedH)
+    end
+    body.Visible = not v
+    profileCard.Visible = not v
+    resizeGrip.Visible = not v
+    minBtn.Text = v and "+" or "-"
+end
+
+minBtn.MouseButton1Click:Connect(function()
+    setMinimized(not minimized)
+end)
+closeBtn.MouseButton1Click:Connect(unload)
+
+local resizing = false
+local startInput, startSize
+resizeGrip.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        resizing = true
+        startInput = input.Position
+        startSize = Vector2.new(main.Size.X.Offset, main.Size.Y.Offset)
+    end
+end)
+table.insert(connections, UIS.InputChanged:Connect(function(input)
+    if resizing and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+        local d = input.Position - startInput
+        local nw = math.clamp(startSize.X + d.X, minW, math.floor(vp.X - 8))
+        local nh = math.clamp(startSize.Y + d.Y, minH, math.floor(vp.Y - 8))
+        expandedW, expandedH = nw, nh
+        main.Size = UDim2.fromOffset(nw, nh)
+    end
+end))
+table.insert(connections, UIS.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        resizing = false
+    end
+end))
+
+-- ================= Drag generik (window, kartu profil, tombol menu) =================
+-- target = frame yang digerakkan, handle = area yang dipegang
+-- smooth = seberapa cepat posisi mengejar jari (makin besar makin responsif)
+-- return fungsi wasDragged() supaya klik tidak ikut terpicu setelah drag
+local function makeDraggable(target, handle, smooth)
+    smooth = smooth or 22
+    handle.Active = true
+    local dragging = false
+    local moved = false
+    local startInput, startAbs
+    local goal, cur
+
+    handle.InputBegan:Connect(function(input)
+        if (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) and not dragging then
+            dragging = true
+            moved = false
+            startInput = input.Position
+            -- pindah ke anchor kiri-atas tanpa lompat
+            local abs = target.AbsolutePosition
+            target.AnchorPoint = Vector2.new(0, 0)
+            target.Position = UDim2.fromOffset(abs.X, abs.Y)
+            startAbs = Vector2.new(abs.X, abs.Y)
+            cur = startAbs
+            goal = startAbs
+        end
+    end)
+
+    table.insert(connections, UIS.InputChanged:Connect(function(input)
+        if not dragging then return end
+        if input.UserInputType ~= Enum.UserInputType.MouseMovement and input.UserInputType ~= Enum.UserInputType.Touch then return end
+        local d = input.Position - startInput
+        if not moved and math.abs(d.X) + math.abs(d.Y) > 3 then
+            moved = true
+        end
+        if moved then
+            local size = target.AbsoluteSize
+            local x = math.clamp(startAbs.X + d.X, 0, math.max(vp.X - size.X, 0))
+            local y = math.clamp(startAbs.Y + d.Y, 0, math.max(vp.Y - size.Y, 0))
+            goal = Vector2.new(x, y)
+        end
+    end))
+
+    table.insert(connections, UIS.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = false
+        end
+    end))
+
+    -- smoothing: posisi mengejar goal tiap frame, jadi geraknya mengalir
+    table.insert(connections, RunService.RenderStepped:Connect(function(dt)
+        if not goal or not cur then return end
+        if (goal - cur).Magnitude < 0.2 then
+            cur = goal
+        else
+            cur = cur:Lerp(goal, math.min(1, dt * smooth))
+        end
+        target.Position = UDim2.fromOffset(cur.X, cur.Y)
+    end))
+
+    return function()
+        return moved
+    end
+end
+
+makeDraggable(main, header)
+makeDraggable(main, profileCard)
+
+-- ================= Notifikasi =================
+local notifHolder = new("Frame", {
+    Name = "Notifs",
+    AnchorPoint = Vector2.new(1, 0),
+    Position = UDim2.new(1, -12, 0, 12),
+    Size = UDim2.fromOffset(240, 0),
+    AutomaticSize = Enum.AutomaticSize.Y,
+    BackgroundTransparency = 1,
+    ZIndex = 10,
+}, screen)
+new("UIListLayout", {Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder}, notifHolder)
+
+local function notify(title, text, iconName, duration)
+    local n = new("Frame", {
+        Size = UDim2.new(1, 0, 0, 52),
+        BackgroundColor3 = THEME.Surface,
+        BackgroundTransparency = 0.05,
+        BorderSizePixel = 0,
+        ZIndex = 10,
+    }, notifHolder)
+    corner(n, 10)
+    stroke(n)
+
+    local x = 12
+    if iconName then
+        local ic = makeIcon(n, iconName, 18, THEME.Text)
+        ic.Position = UDim2.fromOffset(12, 17)
+        ic.ZIndex = 11
+        x = 40
+    end
+    label(n, title, {Position = UDim2.fromOffset(x, 8), Size = UDim2.new(1, -(x + 10), 0, 18), TextSize = 13, ZIndex = 11})
+    label(n, text, {Position = UDim2.fromOffset(x, 26), Size = UDim2.new(1, -(x + 10), 0, 20), TextSize = 11, TextColor3 = THEME.Muted, ZIndex = 11})
+
+    task.delay(duration or 3, function()
+        if n.Parent then n:Destroy() end
+    end)
+end
+
+-- ================= Tombol buka/tutup menu =================
+local function toggleMenu()
+    main.Visible = not main.Visible
+end
+
+local menuBtn = new("TextButton", {
+    Name = "MenuButton",
+    Size = UDim2.fromOffset(44, 44),
+    Position = UDim2.new(0, 12, 0.5, -22),
+    BackgroundColor3 = THEME.Surface,
+    BackgroundTransparency = 0.05,
+    BorderSizePixel = 0,
+    Text = "",
+    AutoButtonColor = false,
+    ZIndex = 10,
+}, screen)
+corner(menuBtn, 22)
+stroke(menuBtn)
+local menuIcon = makeIcon(menuBtn, "layers", 20, THEME.Text)
+menuIcon.Position = UDim2.new(0.5, -10, 0.5, -10)
+menuIcon.ZIndex = 11
+
+local menuWasDragged = makeDraggable(menuBtn, menuBtn, 34)
+menuBtn.MouseButton1Click:Connect(function()
+    if not menuWasDragged() then
+        toggleMenu()
+    end
+end)
+
+table.insert(connections, UIS.InputBegan:Connect(function(input, gp)
+    if not gp and input.KeyCode == CONFIG.MenuKey then
+        toggleMenu()
+    end
+end))
+
+-- ================= Mulai =================
+if CONFIG.Welcome ~= false then
+    notify("Cookies Hub", "UI berhasil dimuat.", "bell", 5)
+end
+
+-- ================= API window =================
+local api = {}
+
+function api:addSection(text)
+    addSection(text)
+end
+
+function api:addToggle(name, default, callback)
+    return addToggle(name, default, callback)
+end
+
+function api:addSlider(name, minV, maxV, default, step, suffix, callback)
+    return addSlider(name, minV, maxV, default, step, suffix, callback)
+end
+
+function api:addButton(text, callback)
+    return addButton(text, callback)
+end
+
+function api:addLabel(text)
+    addLabel(text)
+end
+
+function api:addDropdown(name, options, default, callback)
+    return addDropdown(name, options, default, callback)
+end
+
+function api:addTextbox(name, placeholder, default, callback)
+    return addTextbox(name, placeholder, default, callback)
+end
+
+function api:addKeybind(name, default, callback)
+    return addKeybind(name, default, callback)
+end
+
+function api:applyTheme(name)
+    applyTheme(name)
+end
+
+function api:notify(title, text, iconName, duration)
+    notify(title, text, iconName, duration)
+end
+
+function api:Toggle()
+    main.Visible = not main.Visible
+end
+
+function api:Unload()
+    unload()
+end
+
+return api
+end
+
+return Lib
