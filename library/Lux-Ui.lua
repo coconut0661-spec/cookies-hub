@@ -2,111 +2,54 @@ local __DwagUIModules = {}
 __DwagUIModules.Theme = (function()
 local Theme = {}
 
--- Preset yang dipakai kalau tidak ada yang dipilih
-Theme.Default = "Obsidian Mono Glass"
-
-local function hsv(h, s, v)
-    return Color3.fromHSV(h % 1, math.clamp(s, 0, 1), math.clamp(v, 0, 1))
-end
-
--- Generator palet dark berwarna dari satu hue (0..1): permukaan gelap bernuansa hue + aksen cerah
-local function Generate(hue, surfaceSat, accentSat)
-    surfaceSat = surfaceSat or 0.40
-    accentSat = accentSat or 0.72
-    return {
-        Background        = hsv(hue, surfaceSat, 0.055),
-        Surface           = hsv(hue, surfaceSat, 0.095),
-        SurfaceElevated   = hsv(hue, surfaceSat * 0.95, 0.140),
-        SurfaceHover      = hsv(hue, surfaceSat * 0.90, 0.195),
-        Sidebar           = hsv(hue, surfaceSat, 0.072),
-        Header            = hsv(hue, surfaceSat, 0.082),
-        InputBg           = hsv(hue, surfaceSat, 0.115),
-        TrackOff          = hsv(hue, surfaceSat * 0.70, 0.290),
-        Accent            = hsv(hue, accentSat, 0.93),
-        AccentBright      = hsv(hue, accentSat * 0.62, 1.00),
-        AccentDark        = hsv(hue, accentSat + 0.08, 0.42),
-        TextPrimary       = hsv(hue, 0.05, 0.97),
-        TextSecondary     = hsv(hue, 0.12, 0.76),
-        TextMuted         = hsv(hue, 0.14, 0.52),
-        BorderSubtle      = hsv(hue, 0.18, 1.00),
-        BorderSubtleAlpha = 0.92,
-        BorderAccent      = hsv(hue, accentSat * 0.85, 0.96),
-        BorderAccentAlpha = 0.62,
-        Success           = Color3.fromRGB(110, 204, 125),
-        Warning           = Color3.fromRGB(245, 192, 76),
-        Danger            = Color3.fromRGB(238, 94, 92),
-    }
-end
-
-Theme.Generate = Generate
-
--- Preset monokrom (tema lama), dipertahankan supaya nama lama tetap valid
-local Mono = {
-    Background        = Color3.fromRGB(10, 10, 10),
-    Surface           = Color3.fromRGB(19, 19, 19),
-    SurfaceElevated   = Color3.fromRGB(29, 29, 29),
-    SurfaceHover      = Color3.fromRGB(42, 42, 42),
-    Sidebar           = Color3.fromRGB(14, 14, 14),
-    Header            = Color3.fromRGB(16, 16, 16),
-    InputBg           = Color3.fromRGB(22, 22, 22),
-    TrackOff          = Color3.fromRGB(62, 62, 62),
-    Accent            = Color3.fromRGB(150, 150, 150),
-    AccentBright      = Color3.fromRGB(222, 222, 222),
-    AccentDark        = Color3.fromRGB(76, 76, 76),
-    TextPrimary       = Color3.fromRGB(244, 244, 244),
-    TextSecondary     = Color3.fromRGB(174, 174, 174),
-    TextMuted         = Color3.fromRGB(120, 120, 120),
-    BorderSubtle      = Color3.fromRGB(255, 255, 255),
-    BorderSubtleAlpha = 0.93,
-    BorderAccent      = Color3.fromRGB(184, 184, 184),
-    BorderAccentAlpha = 0.70,
-    Success           = Color3.fromRGB(190, 190, 190),
-    Warning           = Color3.fromRGB(160, 160, 160),
-    Danger            = Color3.fromRGB(130, 130, 130),
-}
-
-local function monoVariant(overrides)
-    local t = {}
-    for k, v in pairs(Mono) do t[k] = v end
-    for k, v in pairs(overrides) do t[k] = v end
-    return t
-end
-
 Theme.Presets = {
-    -- Tema berwarna (opsional): "Cookies" = cokelat gelap + karamel/amber
-    ["Cookies"]         = Generate(0.078, 0.46, 0.74),
-    ["Midnight Violet"] = Generate(0.740, 0.46, 0.60),
-    ["Ocean"]           = Generate(0.560, 0.50, 0.68),
-    ["Emerald"]         = Generate(0.400, 0.46, 0.66),
-    ["Rose"]            = Generate(0.960, 0.42, 0.55),
-    ["Ruby"]            = Generate(0.000, 0.50, 0.70),
-
-    -- Preset monokrom lama
-    ["Obsidian Mono Glass"] = Mono,
-    ["Graphite"] = monoVariant({
+    ["Obsidian Mono Glass"] = {
+        Background        = Color3.fromRGB(10, 10, 10),
+        Surface           = Color3.fromRGB(19, 19, 19),
+        SurfaceElevated   = Color3.fromRGB(29, 29, 29),
+        SurfaceHover      = Color3.fromRGB(42, 42, 42),
+        Sidebar           = Color3.fromRGB(14, 14, 14),
+        Header            = Color3.fromRGB(16, 16, 16),
+        InputBg           = Color3.fromRGB(22, 22, 22),
+        TrackOff          = Color3.fromRGB(62, 62, 62),
+        Accent            = Color3.fromRGB(150, 150, 150),
+        AccentBright      = Color3.fromRGB(222, 222, 222),
+        AccentDark        = Color3.fromRGB(76, 76, 76),
+        TextPrimary       = Color3.fromRGB(244, 244, 244),
+        TextSecondary     = Color3.fromRGB(174, 174, 174),
+        TextMuted         = Color3.fromRGB(120, 120, 120),
+        BorderSubtle      = Color3.fromRGB(255, 255, 255),
+        BorderSubtleAlpha = 0.93,
+        BorderAccent      = Color3.fromRGB(184, 184, 184),
+        BorderAccentAlpha = 0.70,
+        Success           = Color3.fromRGB(190, 190, 190),
+        Warning           = Color3.fromRGB(160, 160, 160),
+        Danger            = Color3.fromRGB(130, 130, 130),
+    },
+    ["Graphite"] = {
         Accent = Color3.fromRGB(120, 120, 120),
         AccentBright = Color3.fromRGB(190, 190, 190),
         AccentDark = Color3.fromRGB(55, 55, 55),
         BorderAccent = Color3.fromRGB(145, 145, 145),
-    }),
-    ["Silver Graphite"] = monoVariant({
+    },
+    ["Silver Graphite"] = {
         Accent = Color3.fromRGB(185, 185, 185),
         AccentBright = Color3.fromRGB(235, 235, 235),
         AccentDark = Color3.fromRGB(95, 95, 95),
         BorderAccent = Color3.fromRGB(205, 205, 205),
-    }),
-    ["Soft Ash"] = monoVariant({
+    },
+    ["Soft Ash"] = {
         Accent = Color3.fromRGB(145, 145, 145),
         AccentBright = Color3.fromRGB(210, 210, 210),
         AccentDark = Color3.fromRGB(65, 65, 65),
         BorderAccent = Color3.fromRGB(170, 170, 170),
-    }),
-    ["Slate"] = monoVariant({
+    },
+    ["Slate"] = {
         Accent = Color3.fromRGB(130, 130, 130),
         AccentBright = Color3.fromRGB(200, 200, 200),
         AccentDark = Color3.fromRGB(58, 58, 58),
         BorderAccent = Color3.fromRGB(155, 155, 155),
-    }),
+    },
 }
 
 Theme.Typography = {
@@ -133,14 +76,16 @@ Theme.Metrics = {
     SectionGap      = 10,
 }
 
--- Turunkan token aksen dari satu warna (hue & saturasi dipertahankan, tidak lagi dijadikan abu-abu)
 function Theme.BuildFromAccent(accentColor)
-    local h, s, v = Color3.toHSV(accentColor)
+    local _, _, value = Color3.toHSV(accentColor)
+    local neutral = Color3.new(value, value, value)
+    local brightValue = math.min(1, value * 1.18)
+    local darkValue = math.max(0.18, value * 0.45)
     return {
-        Accent = accentColor,
-        AccentBright = Color3.fromHSV(h, math.clamp(s * 0.62, 0, 1), math.min(1, v * 1.12 + 0.04)),
-        AccentDark = Color3.fromHSV(h, math.clamp(s + 0.06, 0, 1), math.max(0.18, v * 0.45)),
-        BorderAccent = accentColor,
+        Accent = neutral,
+        AccentBright = Color3.new(brightValue, brightValue, brightValue),
+        AccentDark = Color3.new(darkValue, darkValue, darkValue),
+        BorderAccent = neutral,
     }
 end
 
@@ -301,19 +246,17 @@ local ThemeManager = {}
 ThemeManager.__index = ThemeManager
 
 function ThemeManager.new(ThemeModule, AnimationModule)
-    local defaultName = ThemeModule.Default or "Obsidian Mono Glass"
     local base = {}
-    for k, v in pairs(ThemeModule.Presets[defaultName]) do
+    for k, v in pairs(ThemeModule.Presets["Obsidian Mono Glass"]) do
         base[k] = v
     end
     return setmetatable({
         _themeModule = ThemeModule,
         _anim        = AnimationModule,
         Tokens       = base,
-        CurrentName  = defaultName,
+        CurrentName  = "Obsidian Mono Glass",
         _bindings    = {},
         _listeners   = {},
-        _roots       = {},
     }, ThemeManager)
 end
 
@@ -342,74 +285,7 @@ function ThemeManager:OnChange(fn)
     end
 end
 
--- Daftarkan GUI root supaya semua warna di dalamnya ikut berubah saat tema diganti
-function ThemeManager:AddRoot(inst)
-    if inst then
-        table.insert(self._roots, inst)
-    end
-end
-
-local function colorKey(c)
-    return string.format("%.5f,%.5f,%.5f", c.R, c.G, c.B)
-end
-
--- Ganti semua warna yang masih sama dengan token lama menjadi warna token baru
-function ThemeManager:_recolor(oldTokens)
-    local map = {}
-    local any = false
-    for key, newVal in pairs(self.Tokens) do
-        local oldVal = oldTokens[key]
-        if typeof(newVal) == "Color3" and typeof(oldVal) == "Color3" and oldVal ~= newVal then
-            map[colorKey(oldVal)] = newVal
-            any = true
-        end
-    end
-    if not any then return end
-
-    local function fix(inst, prop)
-        local ok, cur = pcall(function() return inst[prop] end)
-        if ok and typeof(cur) == "Color3" then
-            local nv = map[colorKey(cur)]
-            if nv then
-                pcall(function() inst[prop] = nv end)
-            end
-        end
-    end
-
-    for _, root in ipairs(self._roots) do
-        local alive = false
-        pcall(function() alive = root.Parent ~= nil end)
-        if alive then
-            local list = root:GetDescendants()
-            table.insert(list, root)
-            for _, inst in ipairs(list) do
-                if inst:IsA("GuiObject") then
-                    fix(inst, "BackgroundColor3")
-                end
-                if inst:IsA("TextLabel") or inst:IsA("TextButton") or inst:IsA("TextBox") then
-                    fix(inst, "TextColor3")
-                end
-                if inst:IsA("TextBox") then
-                    fix(inst, "PlaceholderColor3")
-                end
-                if inst:IsA("ImageLabel") or inst:IsA("ImageButton") then
-                    fix(inst, "ImageColor3")
-                end
-                if inst:IsA("ScrollingFrame") then
-                    fix(inst, "ScrollBarImageColor3")
-                end
-                if inst:IsA("UIStroke") then
-                    fix(inst, "Color")
-                end
-            end
-        end
-    end
-end
-
-function ThemeManager:_propagate(oldTokens)
-    if oldTokens then
-        pcall(function() self:_recolor(oldTokens) end)
-    end
+function ThemeManager:_propagate()
 
     for i = #self._bindings, 1, -1 do
         local b = self._bindings[i]
@@ -440,29 +316,19 @@ function ThemeManager:_propagate(oldTokens)
     end
 end
 
-local function snapshot(tokens)
-    local copy = {}
-    for k, v in pairs(tokens) do
-        copy[k] = v
-    end
-    return copy
-end
-
 function ThemeManager:SetAccent(accentColor)
     if typeof(accentColor) ~= "Color3" then return end
-    local old = snapshot(self.Tokens)
     local derived = self._themeModule.BuildFromAccent(accentColor)
     for k, v in pairs(derived) do
         self.Tokens[k] = v
     end
-    self:_propagate(old)
+    self:_propagate()
 end
 
 function ThemeManager:ApplyPreset(presetName)
-    local base = self._themeModule.Presets[self._themeModule.Default or "Obsidian Mono Glass"]
+    local base = self._themeModule.Presets["Obsidian Mono Glass"]
     local preset = self._themeModule.Presets[presetName]
     if not preset then return false end
-    local old = snapshot(self.Tokens)
     for k, v in pairs(base) do
         self.Tokens[k] = v
     end
@@ -470,7 +336,7 @@ function ThemeManager:ApplyPreset(presetName)
         self.Tokens[k] = v
     end
     self.CurrentName = presetName
-    self:_propagate(old)
+    self:_propagate()
     return true
 end
 
@@ -1107,6 +973,16 @@ function Notification:_ensureContainer()
     end
 end
 
+local function notifyResolveAsset(v)
+    if v == nil then return nil end
+    if type(v) == "number" then return "rbxassetid://" .. tostring(math.floor(v)) end
+    local s = tostring(v)
+    if s == "" then return nil end
+    if s:match("^%d+$") then return "rbxassetid://" .. s end
+    if s:match("^rbxassetid://") or s:match("^rbxthumb://") or s:match("^rbxasset://") or s:match("^https?://") then return s end
+    return nil
+end
+
 function Notification:Push(opts)
     if not self._enabled then return end
     opts = opts or {}
@@ -1136,21 +1012,44 @@ function Notification:Push(opts)
     }, toast)
     ui.Corner(bar, 2)
 
+    -- Icon notifikasi (opsional): Icon = "bell" (lewat ResolveIcon) atau "rbxassetid://ID"
+    local textX = 18
+    local notifIcon = nil
+    if opts.Icon ~= nil then
+        local resolver = self._ctx.ResolveIcon
+        if resolver then
+            local okI, resolved = pcall(resolver, opts.Icon)
+            if okI then notifIcon = notifyResolveAsset(resolved) end
+        end
+        if not notifIcon then notifIcon = notifyResolveAsset(opts.Icon) end
+    end
+    if notifIcon then
+        textX = 44
+        ui.Create("ImageLabel", {
+            Size = UDim2.fromOffset(18, 18),
+            Position = UDim2.new(0, 18, 0, 10),
+            BackgroundTransparency = 1,
+            Image = notifIcon,
+            ImageColor3 = T.AccentBright,
+            ScaleType = Enum.ScaleType.Fit,
+        }, toast)
+    end
+
     ui.Create("TextLabel", {
-        Size = UDim2.new(1, -26, 0, 18),
-        Position = UDim2.new(0, 18, 0, 9),
+        Size = UDim2.new(1, -(textX + 8), 0, 18),
+        Position = UDim2.new(0, textX, 0, 9),
         BackgroundTransparency = 1,
         Font = Enum.Font.GothamBold,
         TextSize = 12,
         TextColor3 = T.TextPrimary,
         TextXAlignment = Enum.TextXAlignment.Left,
         TextTruncate = Enum.TextTruncate.AtEnd,
-        Text = tostring(opts.Title or "COOKIES HUB"),
+        Text = tostring(opts.Title or "KINON HUB"),
     }, toast)
 
     ui.Create("TextLabel", {
-        Size = UDim2.new(1, -26, 0, 28),
-        Position = UDim2.new(0, 18, 0, 27),
+        Size = UDim2.new(1, -(textX + 8), 0, 28),
+        Position = UDim2.new(0, textX, 0, 27),
         BackgroundTransparency = 1,
         Font = Enum.Font.Gotham,
         TextSize = 11,
@@ -1306,14 +1205,14 @@ local function openFullColorPickerPopup(ctx, windowObj, anchorInst, currentColor
         py = math.max(10, abs.Y - ph - 6)
     end
 
-    local h, s, v = Color3.toHSV(currentColor or Color3.fromRGB(240, 153, 60))
-    local defCol  = defaultColor or Color3.fromRGB(240, 153, 60)
+    local h, s, v = Color3.toHSV(currentColor or Color3.fromRGB(109, 109, 109))
+    local defCol  = defaultColor or Color3.fromRGB(109, 109, 109)
 
     local popup = ui.Create("Frame", {
         Name = "ObsidianColorPickerPopup",
         Size = UDim2.fromOffset(pw, ph),
         Position = UDim2.fromOffset(px, py),
-        BackgroundColor3 = T.Background,
+        BackgroundColor3 = Color3.fromRGB(11, 11, 11),
         BorderSizePixel = 0,
         ZIndex = 150,
         ClipsDescendants = true,
@@ -1486,14 +1385,14 @@ local function openFullColorPickerPopup(ctx, windowObj, anchorInst, currentColor
     end)
 
     local presets = {
-        Color3.fromRGB(240, 153, 60),
-        Color3.fromRGB(238, 94, 92),
-        Color3.fromRGB(236, 110, 173),
-        Color3.fromRGB(160, 120, 240),
-        Color3.fromRGB(80, 150, 240),
-        Color3.fromRGB(70, 200, 210),
-        Color3.fromRGB(110, 204, 125),
-        Color3.fromRGB(245, 200, 76),
+        Color3.fromRGB(109, 109, 109),
+        Color3.fromRGB(134, 134, 134),
+        Color3.fromRGB(169, 169, 169),
+        Color3.fromRGB(212, 212, 212),
+        Color3.fromRGB(186, 186, 186),
+        Color3.fromRGB(206, 206, 206),
+        Color3.fromRGB(131, 131, 131),
+        Color3.fromRGB(242, 242, 242),
     }
     local presetRow = ui.Create("Frame", {
         Size = UDim2.fromOffset(pw - 20, 22),
@@ -1577,7 +1476,7 @@ local function attachInlineKeybind(ctx, parentRow, bindId, defaultKey, rightOffs
         Name = "InlineKeybind",
         Size = UDim2.fromOffset(48, 24),
         Position = UDim2.new(1, -(rightOffset + 48), 0.5, -12),
-        BackgroundColor3 = T.Header,
+        BackgroundColor3 = Color3.fromRGB(16, 16, 16),
         BorderSizePixel = 0,
         Font = Enum.Font.GothamSemibold,
         TextSize = 11,
@@ -1819,7 +1718,7 @@ function Controls.Checkbox(ctx, windowObj, parent, opts)
     local box = ui.Create("Frame", {
         Size = UDim2.fromOffset(17, 17),
         Position = UDim2.new(0, 8, 0.5, -8.5),
-        BackgroundColor3 = val and T.Accent or T.Header,
+        BackgroundColor3 = val and T.Accent or Color3.fromRGB(16, 16, 16),
         BorderSizePixel = 0,
     }, row)
     ui.Corner(box, 5)
@@ -1848,7 +1747,7 @@ function Controls.Checkbox(ctx, windowObj, parent, opts)
 
     local obj = { Value = val }
     local function paint(animated)
-        anim.Tween(box, { BackgroundColor3 = val and T.Accent or T.Header }, animated and "Toggle" or 0)
+        anim.Tween(box, { BackgroundColor3 = val and T.Accent or Color3.fromRGB(16, 16, 16) }, animated and "Toggle" or 0)
         mark.Text = val and "✓" or ""
         boxStroke.Color = val and T.AccentBright or T.BorderSubtle
         boxStroke.Transparency = val and 0.30 or 0.85
@@ -1918,7 +1817,7 @@ function Controls.Slider(ctx, windowObj, parent, opts)
         local b = ui.Create("TextButton", {
             Size = UDim2.fromOffset(20, 18),
             Position = UDim2.new(1, offX, 0, 6),
-            BackgroundColor3 = T.InputBg,
+            BackgroundColor3 = Color3.fromRGB(20, 20, 20),
             BorderSizePixel = 0,
             Font = Enum.Font.GothamBold,
             TextSize = 11,
@@ -1929,7 +1828,7 @@ function Controls.Slider(ctx, windowObj, parent, opts)
         ui.Corner(b, 5)
         ui.Stroke(b, T.BorderSubtle, 1, 0.90)
         b.MouseEnter:Connect(function() anim.Tween(b, { BackgroundColor3 = T.SurfaceHover, TextColor3 = T.TextPrimary }, "Hover") end)
-        b.MouseLeave:Connect(function() anim.Tween(b, { BackgroundColor3 = T.InputBg, TextColor3 = T.TextSecondary }, "Hover") end)
+        b.MouseLeave:Connect(function() anim.Tween(b, { BackgroundColor3 = Color3.fromRGB(20, 20, 20), TextColor3 = T.TextSecondary }, "Hover") end)
         return b
     end
     local minusBtn = makeStepBtn("-", -48)
@@ -2053,7 +1952,7 @@ function Controls.Dropdown(ctx, windowObj, parent, opts)
     local pill = ui.Create("Frame", {
         Size = UDim2.new(0.52, -8, 0, 26),
         Position = UDim2.new(0.48, 2, 0.5, -13),
-        BackgroundColor3 = T.InputBg,
+        BackgroundColor3 = Color3.fromRGB(18, 18, 18),
         BorderSizePixel = 0,
     }, row)
     ui.Corner(pill, 6)
@@ -2128,7 +2027,7 @@ function Controls.Dropdown(ctx, windowObj, parent, opts)
             Name = "ObsidianDropdownPopup",
             Size = UDim2.fromOffset(pw, 0),
             Position = UDim2.fromOffset(px, py),
-            BackgroundColor3 = T.Background,
+            BackgroundColor3 = Color3.fromRGB(11, 11, 11),
             BorderSizePixel = 0,
             ZIndex = 140,
             ClipsDescendants = true,
@@ -2175,7 +2074,7 @@ function Controls.Dropdown(ctx, windowObj, parent, opts)
             local isSel = (sVal == tostring(selected))
             local b = ui.Create("TextButton", {
                 Size = UDim2.new(1, -4, 0, 26),
-                BackgroundColor3 = isSel and T.AccentDark or T.Header,
+                BackgroundColor3 = isSel and T.AccentDark or Color3.fromRGB(16, 16, 16),
                 BorderSizePixel = 0,
                 Font = isSel and Enum.Font.GothamSemibold or Enum.Font.Gotham,
                 TextSize = 11,
@@ -2191,7 +2090,7 @@ function Controls.Dropdown(ctx, windowObj, parent, opts)
                 if sVal ~= tostring(selected) then anim.Tween(b, { BackgroundColor3 = T.SurfaceHover, TextColor3 = T.TextPrimary }, "Hover") end
             end)
             b.MouseLeave:Connect(function()
-                if sVal ~= tostring(selected) then anim.Tween(b, { BackgroundColor3 = T.Header, TextColor3 = T.TextSecondary }, "Hover") end
+                if sVal ~= tostring(selected) then anim.Tween(b, { BackgroundColor3 = Color3.fromRGB(16, 16, 16), TextColor3 = T.TextSecondary }, "Hover") end
             end)
             b.MouseButton1Click:Connect(function()
                 obj:Set(sVal)
@@ -2277,7 +2176,7 @@ function Controls.MultiDropdown(ctx, windowObj, parent, opts)
     local pill = ui.Create("Frame", {
         Size = UDim2.new(0.53, -8, 0, 26),
         Position = UDim2.new(0.47, 2, 0.5, -13),
-        BackgroundColor3 = T.InputBg,
+        BackgroundColor3 = Color3.fromRGB(18, 18, 18),
         BorderSizePixel = 0,
     }, row)
     ui.Corner(pill, 6)
@@ -2344,7 +2243,7 @@ function Controls.MultiDropdown(ctx, windowObj, parent, opts)
             Name = "ObsidianMultiDropdownPopup",
             Size = UDim2.fromOffset(pw, 0),
             Position = UDim2.fromOffset(px, py),
-            BackgroundColor3 = T.Background,
+            BackgroundColor3 = Color3.fromRGB(11, 11, 11),
             BorderSizePixel = 0,
             ZIndex = 140,
             ClipsDescendants = true,
@@ -2399,7 +2298,7 @@ function Controls.MultiDropdown(ctx, windowObj, parent, opts)
         local items = {}
         local function paintBtn(btn, key)
             local on = selected[key] == true
-            btn.BackgroundColor3 = on and T.AccentDark or T.Header
+            btn.BackgroundColor3 = on and T.AccentDark or Color3.fromRGB(16, 16, 16)
             btn.TextColor3 = on and T.TextPrimary or T.TextSecondary
             btn.Text = (on and "  ✓ " or "    ") .. key
         end
@@ -2408,7 +2307,7 @@ function Controls.MultiDropdown(ctx, windowObj, parent, opts)
             local key = tostring(optVal)
             local b = ui.Create("TextButton", {
                 Size = UDim2.new(1, -4, 0, 26),
-                BackgroundColor3 = T.Header,
+                BackgroundColor3 = Color3.fromRGB(16, 16, 16),
                 BorderSizePixel = 0,
                 Font = Enum.Font.GothamMedium,
                 TextSize = 11,
@@ -2581,7 +2480,7 @@ function Controls.Button(ctx, windowObj, parent, opts)
         Name = "Button_" .. titleStr,
         Size = UDim2.new(1, 0, 1, -4),
         Position = UDim2.fromOffset(0, 2),
-        BackgroundColor3 = isAccent and T.AccentDark or T.InputBg,
+        BackgroundColor3 = isAccent and T.AccentDark or Color3.fromRGB(20, 20, 20),
         BorderSizePixel = 0,
         AutoButtonColor = false,
         Text = "",
@@ -2637,12 +2536,12 @@ function Controls.Button(ctx, windowObj, parent, opts)
     end
 
     row.MouseEnter:Connect(function()
-        anim.Tween(row, { BackgroundColor3 = isAccent and T.Accent or T.SurfaceElevated }, "Hover")
+        anim.Tween(row, { BackgroundColor3 = isAccent and T.Accent or Color3.fromRGB(24, 24, 24) }, "Hover")
         bStroke.Color = T.Accent
         bStroke.Transparency = 0.45
     end)
     row.MouseLeave:Connect(function()
-        anim.Tween(row, { BackgroundColor3 = isAccent and T.AccentDark or T.InputBg }, "Hover")
+        anim.Tween(row, { BackgroundColor3 = isAccent and T.AccentDark or Color3.fromRGB(20, 20, 20) }, "Hover")
         bStroke.Color = isAccent and T.Accent or T.BorderSubtle
         bStroke.Transparency = isAccent and 0.45 or 0.90
     end)
@@ -2687,7 +2586,7 @@ function Controls.Input(ctx, windowObj, parent, opts)
     local box = ui.Create("TextBox", {
         Size = UDim2.new(1, -16, 0, 26),
         Position = UDim2.new(0, 8, 0, 22),
-        BackgroundColor3 = T.Header,
+        BackgroundColor3 = Color3.fromRGB(16, 16, 16),
         BorderSizePixel = 0,
         Font = Enum.Font.Gotham,
         TextSize = 11,
@@ -2726,7 +2625,7 @@ function Controls.Paragraph(ctx, windowObj, parent, opts)
         Name = "Paragraph_" .. titleStr,
         Size = UDim2.new(1, 0, 0, 0),
         AutomaticSize = Enum.AutomaticSize.Y,
-        BackgroundColor3 = T.Header,
+        BackgroundColor3 = Color3.fromRGB(17, 17, 17),
         BorderSizePixel = 0,
     }, parent)
     card:SetAttribute("SearchKey", titleStr)
@@ -2777,7 +2676,7 @@ function Controls.MetricStrip(ctx, windowObj, parent, opts)
     local strip = ui.Create("Frame", {
         Name = "MetricStrip",
         Size = UDim2.new(1, 0, 0, 56),
-        BackgroundColor3 = T.Header,
+        BackgroundColor3 = Color3.fromRGB(17, 17, 17),
         BorderSizePixel = 0,
     }, parent)
     ui.Corner(strip, 8)
@@ -2864,7 +2763,7 @@ function Controls.KeybindsOverview(ctx, windowObj, parent, opts)
         local list = km:GetAll()
         if #list == 0 then
             local emptyChip = ui.Create("Frame", {
-                BackgroundColor3 = T.InputBg,
+                BackgroundColor3 = Color3.fromRGB(18, 18, 18),
                 BorderSizePixel = 0,
             }, chipGrid)
             ui.Corner(emptyChip, 7)
@@ -2883,7 +2782,7 @@ function Controls.KeybindsOverview(ctx, windowObj, parent, opts)
         for i = 1, math.min(#list, 9) do
             local entry = list[i]
             local chip = ui.Create("Frame", {
-                BackgroundColor3 = T.InputBg,
+                BackgroundColor3 = Color3.fromRGB(18, 18, 18),
                 BorderSizePixel = 0,
             }, chipGrid)
             ui.Corner(chip, 7)
@@ -2918,7 +2817,7 @@ function Controls.KeybindsOverview(ctx, windowObj, parent, opts)
 
     local refBtn = ui.Create("TextButton", {
         Size = UDim2.new(0.48, 0, 1, 0),
-        BackgroundColor3 = T.InputBg,
+        BackgroundColor3 = Color3.fromRGB(20, 20, 20),
         BorderSizePixel = 0,
         Font = Enum.Font.GothamSemibold,
         TextSize = 11,
@@ -2996,8 +2895,6 @@ function Section.new(ctx, windowObj, parentColumn, opts)
         BorderSizePixel = 0,
         LayoutOrder = 0,
     }, card)
-
-    ui.Gradient(header, Color3.fromRGB(255, 255, 255), Color3.fromRGB(212, 212, 212), 0)
 
     local tick = ui.Create("Frame", {
         Size = UDim2.fromOffset(3, hasDesc and 22 or 16),
@@ -3108,18 +3005,12 @@ Window.__index = Window
 local TAB = {}
 TAB.__index = TAB
 
--- Terima ID angka (123456), "123456", "rbxassetid://123456", "rbxthumb://...", atau link http(s).
--- Nama biasa (mis. "home") bukan asset -> nil, supaya tidak jadi gambar rusak.
 local function normalizeAsset(a)
     if a == nil then return nil end
-    if type(a) == "number" then
-        return "rbxassetid://" .. tostring(math.floor(a))
-    end
+    if type(a) == "number" then return "rbxassetid://" .. tostring(math.floor(a)) end
     local str = tostring(a)
     if str == "" then return nil end
-    if str:match("^%d+$") then
-        return "rbxassetid://" .. str
-    end
+    if str:match("^%d+$") then return "rbxassetid://" .. str end
     if str:match("^rbxassetid://") or str:match("^rbxthumb://") or str:match("^rbxasset://") or str:match("^https?://") then
         return str
     end
@@ -3134,21 +3025,7 @@ function Window.new(ctx, opts)
     local inp   = ctx.InputManager
     local T     = theme.Tokens
 
-    -- Branding (bisa diubah lewat opsi CreateWindow: Title, TitleSuffix, Subtitle, StatusText)
-    local brandName   = tostring(opts.Title or opts.Name or "COOKIES")
-    local brandSuffix = tostring(opts.TitleSuffix or "HUB")
-    local brandLetter = string.upper(string.sub(brandName, 1, 1))
-    local logoAsset   = normalizeAsset(opts.LogoAsset) -- logo brand & launcher (rbxassetid)
-    local brandSubStr = tostring(opts.Subtitle or "PREMIUM SCRIPT HUB")
-    local statusStr   = tostring(opts.StatusText or (brandName .. " CLIENT · ACTIVE"))
-    local defaultTabDesc = brandName .. " " .. brandSuffix .. "  /  MODULE WORKSPACE"
-    local function toHex(c)
-        return string.format("#%02X%02X%02X", math.floor(c.R * 255 + 0.5), math.floor(c.G * 255 + 0.5), math.floor(c.B * 255 + 0.5))
-    end
-    local function brandText()
-        return string.format('<font color="%s">%s</font> %s', toHex(T.AccentBright), brandName, brandSuffix)
-    end
-
+    if opts.ResolveIcon then ctx.ResolveIcon = opts.ResolveIcon end
     local parent = ctx.Backend.ResolveGuiParent()
     local old = parent and parent:FindFirstChild("DwagUI_Main")
     if old then pcall(function() old:Destroy() end) end
@@ -3171,7 +3048,6 @@ function Window.new(ctx, opts)
         DisplayOrder = 500,
     }, parent)
     ctx.Cleanup:AddInstance(gui)
-    theme:AddRoot(gui) -- supaya ganti tema berlaku ke seluruh UI
 
     local scaleRoot = ui.Create("Frame", {
         Name = "ScaleRoot",
@@ -3215,7 +3091,7 @@ function Window.new(ctx, opts)
         ZIndex = 2,
     }, shadowHost)
     ui.Corner(main, 16)
-    ui.Stroke(main, T.BorderAccent, 1, 0.72)
+    ui.Stroke(main, Color3.fromRGB(255, 255, 255), 1, 0.90)
 
     -- ===== Background & partikel (opsional, ringan untuk mobile) =====
     -- Background = ID asset Roblox (angka / "rbxassetid://ID"), BackgroundTransparency = 0..1 (default 0.6)
@@ -3281,7 +3157,7 @@ function Window.new(ctx, opts)
         local acc = 0
         local conn = RunService.Heartbeat:Connect(function(dt)
             -- berhenti total saat menu ditutup / di-destroy
-            if not shadowHost.Visible then return end
+            if not shadowHost.Visible or self_destroyed_flag then return end
             acc += dt
             if acc < interval then return end
             local step = acc
@@ -3317,12 +3193,12 @@ function Window.new(ctx, opts)
         ZIndex = 5,
     }, sidebar)
 
-    if logoAsset then
+    if opts.LogoAsset and tostring(opts.LogoAsset) ~= "" then
         ui.Create("ImageLabel", {
             Size = UDim2.fromOffset(27, 27),
             Position = UDim2.fromOffset(5, 9),
             BackgroundTransparency = 1,
-            Image = logoAsset,
+            Image = tostring(opts.LogoAsset),
             ScaleType = Enum.ScaleType.Fit,
             ZIndex = 6,
         }, brandBox)
@@ -3334,7 +3210,7 @@ function Window.new(ctx, opts)
             Font = Enum.Font.GothamBlack,
             TextSize = 18,
             TextColor3 = T.AccentBright,
-            Text = brandLetter,
+            Text = "K",
             ZIndex = 6,
         }, brandBox)
     end
@@ -3348,7 +3224,7 @@ function Window.new(ctx, opts)
         TextSize = 14,
         TextColor3 = T.TextPrimary,
         TextXAlignment = Enum.TextXAlignment.Left,
-        Text = brandText(),
+        Text = 'KINON<font color="#E6E6E6"> HUB</font>',
         Visible = not dpiCfg.CompactMobile,
         ZIndex = 6,
     }, brandBox)
@@ -3361,36 +3237,13 @@ function Window.new(ctx, opts)
         TextSize = 10,
         TextColor3 = T.TextMuted,
         TextXAlignment = Enum.TextXAlignment.Left,
-        Text = brandSubStr,
+        Text = "MONOCHROME CONTROL",
         Visible = not dpiCfg.CompactMobile,
         ZIndex = 6,
     }, brandBox)
 
-    -- Garis aksen yang memudar di kiri-kanan (dipakai di sidebar & header)
-    local function accentFade(parentFrame, size, pos, z)
-        local line = ui.Create("Frame", {
-            Size = size,
-            Position = pos,
-            BackgroundColor3 = T.Accent,
-            BorderSizePixel = 0,
-            ZIndex = z or 7,
-        }, parentFrame)
-        local g = Instance.new("UIGradient")
-        g.Transparency = NumberSequence.new({
-            NumberSequenceKeypoint.new(0, 1),
-            NumberSequenceKeypoint.new(0.18, 0.35),
-            NumberSequenceKeypoint.new(0.82, 0.35),
-            NumberSequenceKeypoint.new(1, 1),
-        })
-        g.Parent = line
-        theme:Bind(line, "BackgroundColor3", "Accent")
-        return line
-    end
-    accentFade(sidebar, UDim2.new(1, -20, 0, 1), UDim2.fromOffset(10, 58), 6)
-    theme:OnChange(function() brandTitle.Text = brandText() end)
-
     local tabScroll = ui.Create("ScrollingFrame", {
-        Size = UDim2.new(1, -12, 1, -126),
+        Size = UDim2.new(1, -12, 1, -116),
         Position = UDim2.fromOffset(6, 64),
         BackgroundTransparency = 1,
         BorderSizePixel = 0,
@@ -3408,76 +3261,48 @@ function Window.new(ctx, opts)
 
     local statusCard = ui.Create("Frame", {
         Name = "StatusFooter",
-        Size = UDim2.new(1, -14, 0, 46),
-        Position = UDim2.new(0, 7, 1, -53),
+        Size = UDim2.new(1, -14, 0, 36),
+        Position = UDim2.new(0, 7, 1, -43),
         BackgroundColor3 = T.SurfaceElevated,
         BorderSizePixel = 0,
         Visible = not dpiCfg.CompactMobile,
         ZIndex = 5,
     }, sidebar)
-    ui.Corner(statusCard, 10)
+    ui.Corner(statusCard, 9)
     ui.Stroke(statusCard, Color3.fromRGB(255, 255, 255), 1, 0.94)
 
-    local lp = Players.LocalPlayer
-    local showProfile = opts.ShowProfile ~= false
-
-    -- Profil Roblox: foto avatar (headshot) + nama + indikator online
-    local avatar = ui.Create("ImageLabel", {
-        Name = "ProfileAvatar",
-        Size = UDim2.fromOffset(32, 32),
-        Position = UDim2.fromOffset(8, 7),
-        BackgroundColor3 = T.SurfaceHover,
-        BorderSizePixel = 0,
-        Image = (lp and showProfile) and ("rbxthumb://type=AvatarHeadShot&id=" .. tostring(lp.UserId) .. "&w=150&h=150") or "",
-        ScaleType = Enum.ScaleType.Crop,
-        ZIndex = 6,
-    }, statusCard)
-    ui.Corner(avatar, 16)
-    local avatarStroke = ui.Stroke(avatar, T.Accent, 1.4, 0.35)
-    theme:Bind(avatarStroke, "Color", "Accent")
-
     local statusDot = ui.Create("Frame", {
-        Size = UDim2.fromOffset(10, 10),
-        Position = UDim2.fromOffset(32, 31),
+        Size = UDim2.fromOffset(7, 7),
+        Position = UDim2.fromOffset(10, 14),
         BackgroundColor3 = T.Success,
         BorderSizePixel = 0,
-        ZIndex = 8,
+        ZIndex = 6,
     }, statusCard)
-    ui.Corner(statusDot, 5)
-    ui.Stroke(statusDot, T.SurfaceElevated, 2, 0)
+    ui.Corner(statusDot, 4)
 
-    local displayName = brandName
-    if lp then
-        displayName = (lp.DisplayName ~= "" and lp.DisplayName) or lp.Name
-    end
+    local lp = Players.LocalPlayer
     ui.Create("TextLabel", {
-        Size = UDim2.new(1, -54, 0, 16),
-        Position = UDim2.fromOffset(48, 7),
+        Size = UDim2.new(1, -26, 0, 15),
+        Position = UDim2.fromOffset(22, 4),
         BackgroundTransparency = 1,
         Font = Enum.Font.GothamSemibold,
-        TextSize = 12,
+        TextSize = 11,
         TextColor3 = T.TextPrimary,
         TextXAlignment = Enum.TextXAlignment.Left,
         TextTruncate = Enum.TextTruncate.AtEnd,
-        Text = tostring(displayName),
+        Text = tostring((lp and lp.Name) or "Kinon"),
         ZIndex = 6,
     }, statusCard)
 
-    -- baris kedua: @username (atau StatusText kalau diisi lewat opsi CreateWindow)
-    local subLine = statusStr
-    if lp and not opts.StatusText then
-        subLine = "@" .. lp.Name
-    end
     ui.Create("TextLabel", {
-        Size = UDim2.new(1, -54, 0, 14),
-        Position = UDim2.fromOffset(48, 24),
+        Size = UDim2.new(1, -26, 0, 13),
+        Position = UDim2.fromOffset(22, 19),
         BackgroundTransparency = 1,
         Font = Enum.Font.Gotham,
         TextSize = 10,
         TextColor3 = T.TextMuted,
         TextXAlignment = Enum.TextXAlignment.Left,
-        TextTruncate = Enum.TextTruncate.AtEnd,
-        Text = tostring(subLine),
+        Text = "KINON CLIENT · ACTIVE",
         ZIndex = 6,
     }, statusCard)
 
@@ -3508,7 +3333,6 @@ function Window.new(ctx, opts)
     }, header)
     ui.Corner(headerRail, 2)
     theme:Bind(headerRail, "BackgroundColor3", "Accent")
-    accentFade(header, UDim2.new(1, -28, 0, 2), UDim2.new(0, 14, 1, -2), 7)
 
     local activeTabTitle = ui.Create("TextLabel", {
         Size = UDim2.new(0.45, 0, 0, 19),
@@ -3531,7 +3355,7 @@ function Window.new(ctx, opts)
         TextColor3 = T.TextMuted,
         TextXAlignment = Enum.TextXAlignment.Left,
         TextTruncate = Enum.TextTruncate.AtEnd,
-        Text = defaultTabDesc,
+        Text = "KINON HUB  /  MODULE WORKSPACE",
         ZIndex = 7,
     }, header)
 
@@ -3592,7 +3416,6 @@ function Window.new(ctx, opts)
         _brandSub       = brandSub,
         _statusCard     = statusCard,
         _savedPos       = shadowHost.Position,
-        _defaultTabDesc = defaultTabDesc,
     }, Window)
 
     local function hdrBtn(lbl, xOff, hoverBg, cb)
@@ -3614,7 +3437,7 @@ function Window.new(ctx, opts)
         b.MouseButton1Click:Connect(cb)
         return b
     end
-    hdrBtn("–", -60, T.SurfaceHover, function() self:Close() end)
+    hdrBtn("–", -60, Color3.fromRGB(36, 36, 36), function() self:Close() end)
     hdrBtn("×", -30, T.Accent, function() self:Close() end)
     local compactBtn = ui.Create("TextButton", {
         Name = "CompactSidebarBtn",
@@ -3701,12 +3524,12 @@ function Window.new(ctx, opts)
     local launchStroke = ui.Stroke(launcher, T.Accent, 1.4, 0.25)
     theme:Bind(launchStroke, "Color", "Accent")
 
-    if logoAsset then
+    if opts.LogoAsset and tostring(opts.LogoAsset) ~= "" then
         ui.Create("ImageLabel", {
             Size = UDim2.new(1, -10, 1, -10),
             Position = UDim2.fromOffset(5, 5),
             BackgroundTransparency = 1,
-            Image = logoAsset,
+            Image = tostring(opts.LogoAsset),
             ScaleType = Enum.ScaleType.Fit,
             ZIndex = 61,
         }, launcher)
@@ -3717,7 +3540,7 @@ function Window.new(ctx, opts)
             Font = Enum.Font.GothamBlack,
             TextSize = 18,
             TextColor3 = T.AccentBright,
-            Text = brandLetter,
+            Text = "K",
             ZIndex = 61,
         }, launcher)
     end
@@ -3942,7 +3765,7 @@ function Window:_Select(tab)
     self._activeTabTitle.Text = tab.Title
     self._activeTabTitle.Position = UDim2.fromOffset(24, 5)
     anim.Tween(self._activeTabTitle, { Position = UDim2.fromOffset(14, 5) }, 0.20, Enum.EasingStyle.Quint)
-    self._activeTabDesc.Text = (tab.Description ~= nil and tab.Description ~= "") and tab.Description or self._defaultTabDesc
+    self._activeTabDesc.Text = tab.Description or "KINON HUB · MONOCHROME INTERFACE"
     if self._applySearchFilter then pcall(self._applySearchFilter) end
 end
 
@@ -3955,12 +3778,11 @@ function Window:CreateTab(opts)
 
     local titleStr = tostring(opts.Name or opts.Title or "Tab")
     local descStr  = opts.Description or opts.Desc or ""
-    -- Icon tab: ID asset langsung (angka / rbxassetid://...) atau nama lewat ResolveIcon
     local iconAsset = nil
     if opts.Icon then
         if self._resolveIcon then
-            local okIcon, resolved = pcall(self._resolveIcon, opts.Icon)
-            if okIcon then iconAsset = normalizeAsset(resolved) or (type(resolved) == "string" and resolved ~= "" and resolved) or nil end
+            local okI, resolved = pcall(self._resolveIcon, opts.Icon)
+            if okI then iconAsset = normalizeAsset(resolved) end
         end
         if not iconAsset then iconAsset = normalizeAsset(opts.Icon) end
     end
@@ -3968,7 +3790,7 @@ function Window:CreateTab(opts)
     local btn = ui.Create("TextButton", {
         Name = "Tab_" .. titleStr,
         Size = UDim2.new(1, 0, 0, 32),
-        BackgroundColor3 = T.Header,
+        BackgroundColor3 = Color3.fromRGB(17, 17, 17),
         BackgroundTransparency = 1,
         BorderSizePixel = 0,
         Text = "",
@@ -4089,7 +3911,7 @@ function Window:CreateTab(opts)
 
     btn.MouseEnter:Connect(function()
         if self._active ~= tab then
-            anim.Tween(btn, { BackgroundColor3 = T.SurfaceElevated, BackgroundTransparency = 0 }, "Hover")
+            anim.Tween(btn, { BackgroundColor3 = Color3.fromRGB(22, 22, 22), BackgroundTransparency = 0 }, "Hover")
             anim.Tween(nameLbl, { Position = UDim2.new(0, 36, 0, 0), TextColor3 = T.TextPrimary }, "Hover")
         end
     end)
@@ -4157,14 +3979,14 @@ TAB.Paragraph   = TAB.CreateParagraph
 
 return Window
     end)()
-    __DwagUIModules.Lux= (function()
+    __DwagUIModules.Library = (function()
 
-local Lux = {}
-Lux.__index = Lux
-Lux.Version = "1.1.0"
-Lux.ThemeName = "Obsidian Mono Glass"
+local Library = {}
+Library.__index = Library
+Library.Version = "4.0.0"
+Library.ThemeName = "Kinon Obsidian Mono Glass"
 
-function Lux.new(modules, externalState)
+function Library.new(modules, externalState)
     local cleanup = modules.Cleanup.new()
     local themeManager = modules.ThemeManager.new(modules.Theme, modules.Animation)
     local inputManager = modules.InputManager.new(cleanup)
@@ -4183,7 +4005,7 @@ function Lux.new(modules, externalState)
         Section        = modules.Section,
         Notification   = nil,
         KeybindManager = nil,
-    }, Lux)
+    }, Library)
 
     self.Notification = modules.Notification.new(self)
     self.KeybindManager = modules.KeybindManager.new(cleanup, inputManager, function(bindId, keyName, conflicts)
@@ -4197,7 +4019,7 @@ function Lux.new(modules, externalState)
     return self
 end
 
-function Lux:CreateWindow(opts)
+function Library:CreateWindow(opts)
     opts = opts or {}
     if opts.Theme and self.Theme.Presets[opts.Theme] then
         self.ThemeManager:ApplyPreset(opts.Theme)
@@ -4205,33 +4027,29 @@ function Lux:CreateWindow(opts)
     return self._modules.Window.new(self, opts)
 end
 
-function Lux:Notify(opts)
+function Library:Notify(opts)
     if self.Notification then
         self.Notification:Push(opts)
     end
 end
 
-function Lux:SetAccentColor(color3)
+function Library:SetAccentColor(color3)
     self.ThemeManager:SetAccent(color3)
 end
 
-function Lux:SetTheme(presetName)
+function Library:SetTheme(presetName)
     return self.ThemeManager:ApplyPreset(presetName)
 end
 
-function Lux:SetAnimationsEnabled(enabled)
+function Library:SetAnimationsEnabled(enabled)
     self.Animation.SetEnabled(enabled)
 end
 
-function Lux:SetNotificationsEnabled(enabled)
+function Library:SetNotificationsEnabled(enabled)
     if self.Notification then self.Notification:SetEnabled(enabled) end
 end
 
-function Lux:GetThemes()
-    return self.ThemeManager:GetPresetNames()
-end
-
-function Lux:AddTheme(name, tokens)
+function Library:AddTheme(name, tokens)
     if type(name) == "string" and type(tokens) == "table" then
         self.Theme.Presets[name] = tokens
         return true
@@ -4239,11 +4057,11 @@ function Lux:AddTheme(name, tokens)
     return false
 end
 
-function Lux:GetCapabilities()
+function Library:GetCapabilities()
     return self.Backend.DetectCapabilities()
 end
 
-return Lux
+return Library
     end)()
 
 return __DwagUIModules
