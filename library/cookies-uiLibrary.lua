@@ -18,8 +18,8 @@ function Lib.new(opts)
 		Subtitle = "https://discord.gg/jX9eVnreV",
 		Background = "rbxassetid://126211561293395", -- kosongkan ("") kalau tidak mau background
 		BackgroundTransparency = 0.6,
-		ParticleCount = IS_MOBILE and 10 or 20,
-		ParticleFPS = IS_MOBILE and 20 or 30,
+		ParticleCount = IS_MOBILE and 6 or 14,
+		ParticleFPS = IS_MOBILE and 12 or 20,
 		MenuKey = Enum.KeyCode.RightShift,
 		DefaultTheme = "Obsidian",
 	}
@@ -838,8 +838,8 @@ function Lib.new(opts)
 		corner(tabBtn, 8)
 		stroke(tabBtn)
 		new("UIPadding", {
-			PaddingLeft = UDim.new(0, hasIcon and 32 or 12),
-			PaddingRight = UDim.new(0, 8),
+			PaddingLeft = UDim.new(0, 0),
+			PaddingRight = UDim.new(0, 0),
 		}, tabBtn)
 
 		local tabIcon = nil
@@ -1201,8 +1201,11 @@ function Lib.new(opts)
 		end
 	end))
 
-	-- ================= Rainbow theme (animasi) =================
+	-- ================= Rainbow theme (animasi, dibatasi ~10x/detik biar ringan) =================
+	local rainbowAt = 0
 	table.insert(connections, RunService.RenderStepped:Connect(function()
+		if os.clock() - rainbowAt < 0.1 then return end
+		rainbowAt = os.clock()
 		if currentTheme ~= "Rainbow" then
 			if mainStroke.Color ~= THEME.Stroke then
 				mainStroke.Color = THEME.Stroke
