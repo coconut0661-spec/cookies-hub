@@ -357,7 +357,7 @@ function Lib.new(opts)
 		for _, t in ipairs(tabs) do
 			local selected = (t == activeTab)
 			t.button.BackgroundColor3 = selected and THEME.Text or THEME.Surface
-			t.button.TextColor3 = selected and THEME.Dark or THEME.Muted
+			t.label.TextColor3 = selected and THEME.Dark or THEME.Muted
 			if t.icon then
 				t.icon.ImageColor3 = selected and THEME.Dark or THEME.Muted
 			end
@@ -530,7 +530,7 @@ function Lib.new(opts)
 			return itemApi
 		end
 
-		local function addButton(text, callback)
+		local function addButton(text, callback, iconName)
 			callback = callback or function() end
 			local b = new("TextButton", {
 				Size = UDim2.new(1, 0, 0, 36),
@@ -547,6 +547,21 @@ function Lib.new(opts)
 			}, container)
 			corner(b, 10)
 			stroke(b)
+			-- Ikon + teks dipisah, supaya tidak bentrok (sama seperti tab)
+			if iconName and (ICONS[iconName] or string.sub(tostring(iconName), 1, 13) == "rbxassetid://") then
+				local txt = b.Text
+				b.Text = ""
+				local ic = makeIcon(b, iconName, 16, THEME.Text)
+				ic.AnchorPoint = Vector2.new(0, 0.5)
+				ic.Position = UDim2.fromOffset(14, 18)
+				label(b, txt, {
+					Position = UDim2.fromOffset(40, 0),
+					Size = UDim2.new(1, -48, 1, 0),
+					TextXAlignment = Enum.TextXAlignment.Left,
+					TextSize = 13,
+					Font = Enum.Font.GothamMedium,
+				})
+			end
 			b.MouseButton1Click:Connect(callback)
 			return b
 		end
@@ -561,6 +576,58 @@ function Lib.new(opts)
 				TextWrapped = true,
 				TextYAlignment = Enum.TextYAlignment.Center,
 			})
+		end
+
+		-- Divider: garis pemisah tipis
+		local function addDivider()
+			new("Frame", {
+				Size = UDim2.new(1, 0, 0, 1),
+				BackgroundColor3 = THEME.Stroke,
+				BorderSizePixel = 0,
+				LayoutOrder = nextOrder(),
+				ZIndex = 2,
+			}, container)
+		end
+
+		-- Paragraph: judul + deskripsi + tombol opsional dalam satu kartu
+		local function addParagraph(title, desc, buttons)
+			local hasBtn = buttons ~= nil and #buttons > 0
+			local h = 12 + 18 + (desc and 30 or 0) + (hasBtn and 36 or 0) + 8
+			local c = card(h)
+			label(c, tostring(title or ""), {
+				Size = UDim2.new(1, -24, 0, 18),
+				Position = UDim2.fromOffset(12, 10),
+				Font = Enum.Font.GothamBold,
+			})
+			if desc then
+				label(c, tostring(desc), {
+					Size = UDim2.new(1, -24, 0, 28),
+					Position = UDim2.fromOffset(12, 28),
+					TextSize = 11,
+					TextColor3 = THEME.Muted,
+					TextWrapped = true,
+					TextYAlignment = Enum.TextYAlignment.Top,
+				})
+			end
+			if hasBtn then
+				for i, bt in ipairs(buttons) do
+					local bb = new("TextButton", {
+						Size = UDim2.fromOffset(120, 24),
+						Position = UDim2.fromOffset(12 + (i - 1) * 128, h - 32),
+						BackgroundColor3 = THEME.Dark,
+						BorderSizePixel = 0,
+						Text = tostring(bt.Title or "Button"),
+						TextColor3 = THEME.Text,
+						TextSize = 11,
+						Font = Enum.Font.GothamMedium,
+						AutoButtonColor = false,
+						ZIndex = 2,
+					}, c)
+					corner(bb, 7)
+					bb.MouseButton1Click:Connect(bt.Callback or function() end)
+				end
+			end
+			return c
 		end
 
 		local function addDropdown(name, options, default, callback)
@@ -730,8 +797,14 @@ function Lib.new(opts)
 			addSlider = function(_, name, minV, maxV, default, step, suffix, callback)
 				return addSlider(name, minV, maxV, default, step, suffix, callback)
 			end,
-			addButton = function(_, text, callback)
-				return addButton(text, callback)
+			addButton = function(_, text, callback, icon)
+				return addButton(text, callback, icon)
+			end,
+			addDivider = function(_)
+				addDivider()
+			end,
+			addParagraph = function(_, t, d, b)
+				return addParagraph(t, d, b)
 			end,
 			addLabel = function(_, text)
 				addLabel(text)
@@ -756,10 +829,7 @@ function Lib.new(opts)
 			BackgroundColor3 = THEME.Surface,
 			BackgroundTransparency = 0.1,
 			BorderSizePixel = 0,
-			Text = tostring(name),
-			TextColor3 = THEME.Muted,
-			TextSize = 12,
-			TextXAlignment = Enum.TextXAlignment.Left,
+			Text = "",
 			Font = Enum.Font.GothamBold,
 			AutoButtonColor = false,
 			LayoutOrder = #tabs + 1,
@@ -778,6 +848,20 @@ function Lib.new(opts)
 			tabIcon.AnchorPoint = Vector2.new(0, 0.5)
 			tabIcon.Position = UDim2.fromOffset(10, 16)
 		end
+
+		-- Label teks dipisah dari tombol, jadi posisinya tidak bentrok dengan ikon
+		local tabLabel = new("TextLabel", {
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(hasIcon and 30 or 12, 0),
+			Size = UDim2.new(1, hasIcon and -38 or -20, 1, 0),
+			Text = tostring(name),
+			TextColor3 = THEME.Muted,
+			TextSize = 12,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			Font = Enum.Font.GothamBold,
+			ZIndex = 4,
+		}, tabBtn)
 
 		local page = new("ScrollingFrame", {
 			Name = "Page_" .. tostring(name),
@@ -799,6 +883,7 @@ function Lib.new(opts)
 			button = tabBtn,
 			page = page,
 			icon = tabIcon,
+			label = tabLabel,
 		}
 		table.insert(tabs, entry)
 
@@ -1049,6 +1134,20 @@ function Lib.new(opts)
 		}, notifHolder)
 		corner(n, 10)
 		stroke(n)
+
+		-- Klik notifikasi untuk menutupnya
+		local dismiss = new("TextButton", {
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			Text = "",
+			AutoButtonColor = false,
+			ZIndex = 12,
+		}, n)
+		dismiss.MouseButton1Click:Connect(function()
+			if n.Parent then
+				n:Destroy()
+			end
+		end)
 
 		local x = 12
 		if iconName then
