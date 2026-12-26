@@ -7,19 +7,18 @@ local GuiService       = game:GetService("GuiService")
 local RunService       = game:GetService("RunService")
 local u2, v2, rgb = UDim2.new, Vector2.new, Color3.fromRGB
 local colors = {
-    primary    = rgb(127, 109, 242),
+    primary    = rgb(139, 92, 246),
     success    = rgb(34, 197, 94),
     danger     = rgb(220, 50, 50),
-    bg1        = rgb(30, 30, 30),
-    bg2        = rgb(38, 38, 38),
-    bg3        = rgb(48, 48, 48),
-    bg4        = rgb(60, 60, 60),
-    text       = rgb(220, 221, 222),
-    textDim    = rgb(173, 173, 173),
-    textDimmer = rgb(125, 125, 125),
-    border     = rgb(64, 64, 64),
+    bg1        = rgb(14, 14, 18),
+    bg2        = rgb(22, 22, 28),
+    bg3        = rgb(32, 32, 40),
+    bg4        = rgb(44, 44, 54),
+    text       = rgb(238, 238, 245),
+    textDim    = rgb(185, 185, 198),
+    textDimmer = rgb(130, 130, 145),
+    border     = rgb(58, 58, 72),
 }
-local WINDOW_BG_IMAGE = "rbxassetid://126211561293395"
 local isMobile    = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
 local WINDOW_SIZE = isMobile and v2(420, 280) or v2(560, 360)
 local MIN_SIZE    = isMobile and v2(380, 250) or v2(440, 300)
@@ -299,8 +298,6 @@ function Config.Delete()
     isDirty = false
     cancelThread(saveThread)
     saveThread = nil
-    -- reset isi memori juga, kalau tidak auto save berikutnya akan menulis ulang nilai lama
-    CurrentConfig = deepCopy(DefaultConfig)
     pcall(function()
         if isfile(configFile()) then delfile(configFile()) end
     end)
@@ -531,11 +528,12 @@ function Library:CreateWindow(config)
         Size = u2(0, startW, 0, startH), Position = u2(0.5, -startW / 2, 0.5, -startH / 2),
         BackgroundColor3 = colors.bg1, BackgroundTransparency = PANEL_T,
     }, { corner(7) })
-    self._win = win
     new("ImageLabel", {
-        Parent = win, ZIndex = 3, Name = "Background", Image = WINDOW_BG_IMAGE,
-        Size = u2(1, 0, 1, 0), ScaleType = Enum.ScaleType.Crop, ImageTransparency = 0.6,
+        Parent = win, ZIndex = 3, Name = "Background", Image = "rbxassetid://126211561293395",
+        Size = u2(1, 0, 1, 0), BackgroundTransparency = 1, ImageTransparency = 0.5,
+        ScaleType = Enum.ScaleType.Crop,
     }, { corner(7) })
+    self._win = win
     self._sidebar = new("Frame", {
         Parent = win, ZIndex = 4, ClipsDescendants = true, BackgroundTransparency = 1,
         Size = u2(0, SIDEBAR_W, 1, -HEADER_H), Position = u2(0, 0, 0, HEADER_H),
@@ -577,7 +575,7 @@ function Library:CreateWindow(config)
         Parent = minBtn, ZIndex = 8, AnchorPoint = v2(0.5, 0.5), Position = u2(0.5, 0, 0.5, 0),
         Size = u2(0, 10, 0, 2), BackgroundColor3 = colors.primary,
     }, { corner() })
-    local discordLink, discordText = "https://discord.gg/jX9eVnreV"
+    local discordLink, discordText = "https://discord.gg/jX9eVnreV", "Discord"
     local discordTextW = math.ceil(TextService:GetTextSize(discordText, FONT.small, BOLD, v2(1000, 100)).X)
     local discordW = discordTextW + 42
     local discordBtn = new("TextButton", {
@@ -1783,7 +1781,7 @@ function Library:_createConfigTab(window)
             })
         end,
     })
-    addConfirmButton(section, "Reset to Default", rgb(255, 100, 0), function()
+    addConfirmButton(section, "Reset to Default", rgb(139, 92, 246), function()
         local before = snapshotConfig()
         Config.Reset()
         applyChangedConfig(before)
@@ -1797,9 +1795,7 @@ function Library:_createConfigTab(window)
             .. "Setiap game punya file config sendiri. Game ini: " .. Config.GetFileName(),
     })
     addConfirmButton(section, "Delete Config File", rgb(200, 30, 30), function()
-        local before = snapshotConfig()
         Config.Delete()
-        applyChangedConfig(before)
         self:MakeNotify({ Title = "Config", Description = "File config telah dihapus.", Color = colors.danger, Delay = 2 })
     end)
     local external = tab:AddSection("Load From External")
