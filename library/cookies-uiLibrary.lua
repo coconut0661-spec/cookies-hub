@@ -72,9 +72,7 @@ function Lib.new(opts)
 		THEME[k] = v
 	end
 
-	-- ================= Icon (atlas) =================
-	-- nama = {spritesheet, posisiX, posisiY}
-	local ICONS = {
+    local ICONS = {
 		["layers"] = {"rbxassetid://81914421960723", 768, 512},
 		["bell"] = {"rbxassetid://133454478968909", 768, 640},
 		["play"] = {"rbxassetid://120220597097660", 0, 384},
@@ -103,7 +101,28 @@ function Lib.new(opts)
 		return new("UIStroke", {Color = THEME.Stroke, Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}, o)
 	end
 
+	-- ================= Lucide (ikon dari cookies-lucide.lua di repo) =================
+	local LUCIDE = nil
+	local function loadLucide()
+		if LUCIDE ~= nil then
+			return LUCIDE
+		end
+		local ok, t = pcall(function()
+			return loadstring(game:HttpGet("https://raw.githubusercontent.com/coconut0661-spec/cookies-hub/main/library/cookies-lucide.lua"))()
+		end)
+		LUCIDE = (ok and type(t) == "table") and t or {}
+		return LUCIDE
+	end
+
+	local function isLucide(name)
+		return type(name) == "string" and string.sub(name, 1, 7) == "lucide:"
+	end
+
 	local function makeIcon(parent, name, size, color)
+		-- "lucide:nama" diubah jadi ID asset Roblox
+		if isLucide(name) then
+			name = loadLucide()[string.sub(name, 8)] or ""
+		end
 		local d = ICONS[name]
 		local isRaw = type(name) == "string" and string.sub(name, 1, 13) == "rbxassetid://"
 		return new("ImageLabel", {
@@ -185,6 +204,13 @@ function Lib.new(opts)
 			ScaleType = Enum.ScaleType.Crop,
 			ZIndex = 0,
 		}, main)
+	end
+
+	-- Background ikut dibulatkan supaya sudutnya tidak keluar dari window (bikin "hitam-hitam")
+	for _, ch in ipairs(main:GetChildren()) do
+		if ch.Name == "Background" then
+			corner(ch, 14)
+		end
 	end
 
 	-- ================= Partikel (ringan) =================
@@ -548,7 +574,7 @@ function Lib.new(opts)
 			corner(b, 10)
 			stroke(b)
 			-- Ikon + teks dipisah, supaya tidak bentrok (sama seperti tab)
-			if iconName and (ICONS[iconName] or string.sub(tostring(iconName), 1, 13) == "rbxassetid://") then
+			if iconName and (ICONS[iconName] or string.sub(tostring(iconName), 1, 13) == "rbxassetid://" or isLucide(iconName)) then
 				local txt = b.Text
 				b.Text = ""
 				local ic = makeIcon(b, iconName, 16, THEME.Text)
@@ -568,7 +594,7 @@ function Lib.new(opts)
 
 		local function addLabel(text)
 			local c = card(34)
-			label(c, text, {
+			return label(c, text, {
 				Size = UDim2.new(1, -24, 1, 0),
 				Position = UDim2.fromOffset(12, 0),
 				TextColor3 = THEME.Muted,
@@ -844,7 +870,7 @@ function Lib.new(opts)
 				return addParagraph(t, d, b)
 			end,
 			addLabel = function(_, text)
-				addLabel(text)
+				return addLabel(text)
 			end,
 			addDropdown = function(_, name, options, default, callback)
 				return addDropdown(name, options, default, callback)
@@ -859,7 +885,7 @@ function Lib.new(opts)
 	end
 
 	local function addTab(name, iconName)
-		local hasIcon = iconName ~= nil and (ICONS[iconName] ~= nil or string.sub(tostring(iconName), 1, 13) == "rbxassetid://")
+		local hasIcon = iconName ~= nil and (ICONS[iconName] ~= nil or string.sub(tostring(iconName), 1, 13) == "rbxassetid://" or isLucide(iconName))
 		local tabBtn = new("TextButton", {
 			Name = "Tab_" .. tostring(name),
 			Size = UDim2.new(1, 0, 0, 32),
@@ -1088,6 +1114,7 @@ function Lib.new(opts)
 		local dragging = false
 		local moved = false
 		local startInput, startAbs
+		local dragInput = nil -- input (sentuhan) yang sedang menggeser, supaya sentuhan lain tidak ikut
 		local goal, cur
 
 		handle.InputBegan:Connect(function(input)
@@ -1095,6 +1122,7 @@ function Lib.new(opts)
 				dragging = true
 				moved = false
 				startInput = input.Position
+				dragInput = input
 				local abs = target.AbsolutePosition
 				target.AnchorPoint = Vector2.new(0, 0)
 				target.Position = UDim2.fromOffset(abs.X, abs.Y)
@@ -1112,7 +1140,7 @@ function Lib.new(opts)
 				return
 			end
 			local d = input.Position - startInput
-			if not moved and math.abs(d.X) + math.abs(d.Y) > 3 then
+			if not moved and math.abs(d.X) + math.abs(d.Y) > 8 then
 				moved = true
 			end
 			if moved then
@@ -1130,7 +1158,7 @@ function Lib.new(opts)
 		end))
 
 		table.insert(connections, RunService.RenderStepped:Connect(function(dt)
-			if not goal or not cur then
+			if not goal or not cur or (not dragging and (goal - cur).Magnitude < 0.2) then
 				return
 			end
 			if (goal - cur).Magnitude < 0.2 then
