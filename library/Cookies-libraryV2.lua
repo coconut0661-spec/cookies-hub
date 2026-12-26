@@ -607,19 +607,30 @@ function Library:CreateWindow(config)
         TextColor3 = colors.textDim, TextTruncate = Enum.TextTruncate.AtEnd,
     })
     local minBtn = new("TextButton", {
-        Parent = header, ZIndex = 7, Size = u2(0, 22, 0, 22), Position = u2(1, -28, 0.5, -11),
+        Parent = header, ZIndex = 7, Size = u2(0, 22, 0, 22), Position = u2(1, -56, 0.5, -11),
         BackgroundColor3 = colors.bg2, BackgroundTransparency = SECTION_T,
     }, { corner(5) })
     new("Frame", {
         Parent = minBtn, ZIndex = 8, AnchorPoint = v2(0.5, 0.5), Position = u2(0.5, 0, 0.5, 0),
         Size = u2(0, 10, 0, 2), BackgroundColor3 = colors.primary,
     }, { corner() })
+    local closeBtn = new("TextButton", {
+        Parent = header, ZIndex = 7, Size = u2(0, 22, 0, 22), Position = u2(1, -28, 0.5, -11),
+        BackgroundColor3 = colors.bg2, BackgroundTransparency = SECTION_T,
+        Text = "X", TextSize = FONT.normal, TextColor3 = colors.danger, AutoButtonColor = true,
+    }, { corner(5) })
+    closeBtn.MouseButton1Click:Connect(function()
+        local gui = self._gui
+        if config.OnClose then pcall(config.OnClose) end
+        self:Cleanup()
+        if gui then pcall(function() gui:Destroy() end) end
+    end)
     local discordLink, discordText = "https://discord.gg/jX9eVnreV", "Discord"
     local discordTextW = math.ceil(TextService:GetTextSize(discordText, FONT.small, BOLD, v2(1000, 100)).X)
     local discordW = discordTextW + 42
-    subtitle.Size = u2(1, -(subX + 34 + discordW + 8), 1, 0)
+    subtitle.Size = u2(1, -(subX + 62 + discordW + 8), 1, 0)
     local discordBtn = new("TextButton", {
-        Parent = header, ZIndex = 7, Size = u2(0, discordW, 0, 22), Position = u2(1, -(34 + discordW), 0.5, -11),
+        Parent = header, ZIndex = 7, Size = u2(0, discordW, 0, 22), Position = u2(1, -(62 + discordW), 0.5, -11),
     })
     new("ImageLabel", {
         Parent = discordBtn, ZIndex = 8, Image = "rbxthumb://type=Asset&id=84640740142415&w=150&h=150",
@@ -773,6 +784,18 @@ function Library:_createSearchBar()
             TextTruncate = Enum.TextTruncate.AtEnd, TextSize = FONT.small, TextColor3 = colors.textDimmer,
             Size = u2(1, -50, 0, 14), Position = u2(0, 46, 0, 24),
         })
+        new("Frame", {
+            Parent = card, Name = "OnlineDot", ZIndex = 8,
+            Size = u2(0, 8, 0, 8), Position = u2(0, 31, 0, 31), BackgroundColor3 = colors.success,
+        }, { corner() })
+        local clickBtn = new("TextButton", {
+            Parent = card, ZIndex = 9, Text = "", AutoButtonColor = false,
+            BackgroundTransparency = 1, Size = u2(1, 0, 1, 0),
+        })
+        clickBtn.MouseButton1Click:Connect(function()
+            if typeof(setclipboard) == "function" then setclipboard("@" .. me.Name) end
+            self:MakeNotify({ Title = "Profil", Description = "Username @" .. me.Name .. " disalin", Delay = 2 })
+        end)
     end
 
     local SEARCH_W, SEARCH_H = SIDEBAR_W - 12, 22
@@ -2132,6 +2155,15 @@ local function createSection(lib, page, tabName, sectionTitle, isOpen, noHeader,
     function Section:AddToggle(cfg)
         cfg = cfg or {}
         local title, callback = cfg.Title or "Toggle", cfg.Callback
+        if cfg.Notify == true then
+            local inner = callback
+            callback = function(v)
+                if inner then inner(v) end
+                if Library._initialized then
+                    lib:MakeNotify({ Title = title, Description = v and "ON" or "OFF", Delay = 2 })
+                end
+            end
+        end
         local path = not cfg.NoSave and configPath("Toggles.", title) or nil
         local toggle, build = lib:_makeToggle(title, path, callback, cfg.NoSave, cfg.Default or false)
         add(title, build)
@@ -2249,10 +2281,4 @@ function Library:Window(config)
             end
         end
         if self._tabOrder == 1 then lib:SetFirstPage(tabName) end
-        table.insert(self._tabs, Tab)
-        paceBuild()
-        return Tab
-    end
-    return Window
-end
-return Library
+      
