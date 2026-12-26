@@ -1011,8 +1011,11 @@ function Library:CreateCategory(parent, title, startOpen, onOpen, icon)
         Parent = parent, ZIndex = 6, Size = u2(1, 0, 0, SECTION_H),
         BackgroundColor3 = colors.bg2, BackgroundTransparency = SECTION_T,
     }, { corner(4), new("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder }) })
-    local header = new("TextButton", { Parent = frame, ZIndex = 7, LayoutOrder = 1, Size = u2(1, 0, 0, SECTION_H) })
-    local iconImg = self.resolveIcon(icon)
+    local header = new("TextButton", {
+        Parent = frame, ZIndex = 9, LayoutOrder = 1, Size = u2(1, 0, 0, SECTION_H),
+        Text = "", AutoButtonColor = false, BackgroundTransparency = 1,
+    })
+    local iconImg = Library.resolveIcon(icon)
     local textX = iconImg ~= "" and 30 or 10
     new("TextLabel", {
         Parent = header, ZIndex = 8, Text = title, TextSize = FONT.normal,
@@ -1051,7 +1054,7 @@ function Library:CreateCategory(parent, title, startOpen, onOpen, icon)
     end
     setOpen(isOpen)
     layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(updateHeight)
-    header.MouseButton1Click:Connect(function() setOpen(not isOpen) end)
+    header.Activated:Connect(function() setOpen(not isOpen) end)
     return content, function()
         if not isOpen then setOpen(true) end
     end
@@ -2279,6 +2282,4 @@ function Library:Window(config)
                 local section = directSection()
                 return section[name](section, cfg)
             end
-        end
-        if self._tabOrder == 1 then lib:SetFirstPage(tabName) end
-      
+    
