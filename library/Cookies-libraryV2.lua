@@ -506,18 +506,18 @@ local function freezePage(frame)
 end
 -- Partikel ringan: sedikit titik kecil yang naik pelan di dalam window.
 -- Jumlah dan FPS-nya dibatasi (lebih sedikit di mobile), dan tidak jalan saat window di-minimize.
-local PARTICLE_COUNT = isMobile and 6 or 12
+local PARTICLE_COUNT = isMobile and 8 or 14
 local PARTICLE_STEP = 1 / (isMobile and 15 or 20)
 function Library:_createParticles(win)
     local list = {}
     for i = 1, PARTICLE_COUNT do
         local dot = new("Frame", {
-            Parent = win, ZIndex = 3, AnchorPoint = v2(0.5, 0.5), Size = u2(0, 2, 0, 2),
-            BackgroundColor3 = colors.primary, BackgroundTransparency = 0.5,
+            Parent = win, ZIndex = 20, Active = false, AnchorPoint = v2(0.5, 0.5), Size = u2(0, 3, 0, 3),
+            BackgroundColor3 = colors.primary, BackgroundTransparency = 0.25,
         }, { corner() })
         list[i] = {
             frame = dot, x = math.random(), y = math.random(),
-            speed = 0.03 + math.random() * 0.05, phase = math.random() * math.pi * 2,
+            speed = 0.06 + math.random() * 0.08, phase = math.random() * math.pi * 2,
         }
     end
     local last, clock = os.clock(), 0
@@ -1439,6 +1439,91 @@ function Library:_makeInput(label, configPath, defaultValue, callback, placehold
         get = function() return resolveInput(textBox and textBox.Text or text) end,
     }, build
 end
+local sliderSeq = 0
+function Library:_makeSlider(label, configPath, minV, maxV, step, defaultValue, callback)
+    local path = configPath
+    local lo, hi = tonumber(minV) or 0, tonumber(maxV) or 100
+    if hi <= lo then hi = lo + 1 end
+    local stepN = tonumber(step) or 1
+    local fallback = tonumber(defaultValue) or lo
+    local current = fallback
+    local track, fill, knob, valueLabel
+    local dragging = false
+    local function snap(v)
+        if stepN > 0 then v = lo + math.floor((v - lo) / stepN + 0.5) * stepN end
+        v = math.clamp(v, lo, hi)
+        return math.floor(v * 10000 + 0.5) / 10000
+    end
+    local function apply(value)
+        current = snap(tonumber(value) or fallback)
+        if not track then return end
+        local pct = (current - lo) / (hi - lo)
+        fill.Size = u2(pct, 0, 1, 0)
+        knob.Position = u2(pct, 0, 0.5, 0)
+        valueLabel.Text = tostring(current)
+    end
+    apply(Config.Get(path, fallback))
+    local function commit(value)
+        apply(value)
+        saveValue(path, current)
+        fireCallback("slider '" .. tostring(label) .. "'", callback, current)
+    end
+    local function setFromX(x)
+        if not track then return end
+        local w = track.AbsoluteSize.X
+        if w <= 0 then return end
+        local pct = math.clamp((x - track.AbsolutePosition.X) / w, 0, 1)
+        commit(lo + pct * (hi - lo))
+    end
+    local function build(parent, order)
+        local frame = new("Frame", { ZIndex = 7, LayoutOrder = order or 0, Size = u2(1, 0, 0, 40), BackgroundTransparency = 1 })
+        new("TextLabel", { Parent = frame, ZIndex = 8, Text = label, Size = u2(1, -60, 0, 18) })
+        valueLabel = new("TextLabel", {
+            Parent = frame, ZIndex = 8, Text = "", Size = u2(0, 60, 0, 18), Position = u2(1, -60, 0, 0),
+            TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = colors.textDim,
+        })
+        track = new("Frame", {
+            Parent = frame, ZIndex = 8, Size = u2(1, -12, 0, 6), Position = u2(0, 6, 0, 26),
+            BackgroundColor3 = colors.bg3,
+        }, { corner() })
+        fill = new("Frame", { Parent = track, ZIndex = 9, Size = u2(0, 0, 1, 0), BackgroundColor3 = colors.primary }, { corner() })
+        knob = new("Frame", {
+            Parent = track, ZIndex = 10, AnchorPoint = Vector2.new(0.5, 0.5), Size = u2(0, 14, 0, 14),
+            Position = u2(0, 0, 0.5, 0), BackgroundColor3 = colors.text,
+        }, { corner() })
+        local hit = new("TextButton", {
+            Parent = track, ZIndex = 11, Text = "", AutoButtonColor = false, BackgroundTransparency = 1,
+            Size = u2(1, 16, 0, 24), Position = u2(0, -8, 0, -9),
+        })
+        hit.InputBegan:Connect(function(input)
+            if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+                dragging = true
+                setFromX(input.Position.X)
+            end
+        end)
+        sliderSeq = sliderSeq + 1
+        self:AddConnection("sliderMove" .. sliderSeq, UserInputService.InputChanged:Connect(function(input)
+            if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+                setFromX(input.Position.X)
+            end
+        end))
+        self:AddConnection("sliderEnd" .. sliderSeq, UserInputService.InputEnded:Connect(function(input)
+            if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+                dragging = false
+            end
+        end))
+        apply(current)
+        frame.Parent = parent
+        return frame
+    end
+    if path then
+        registerCallback(path, callback, "slider", fallback, apply)
+    end
+    return {
+        set = function(value) commit(value) end,
+        get = function() return current end,
+    }, build
+end
 function Library:CreateInput(parent, label, configPath, defaultValue, callback, placeholder)
     local input, build = self:_makeInput(label, configPath, defaultValue, callback, placeholder)
     input.frame = build(parent)
@@ -2017,6 +2102,17 @@ local function createSection(lib, page, tabName, sectionTitle, isOpen)
                 if k == "Value" then return dropdown:GetValue() end
             end,
         })
+    end
+    function Section:AddSlider(cfg)
+        cfg = cfg or {}
+        local title, callback = cfg.Title or "Slider", cfg.Callback
+        local path = not cfg.NoSave and configPath("Sliders.", title) or nil
+        local slider, build = lib:_makeSlider(title, path, cfg.Min, cfg.Max, cfg.Step, cfg.Default, callback)
+        add(title, build)
+        return {
+            SetValue = function(_, value) slider.set(value) end,
+            GetValue = function() return slider.get() end,
+        }
     end
     function Section:AddInput(cfg)
         cfg = cfg or {}
