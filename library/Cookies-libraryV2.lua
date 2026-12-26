@@ -748,6 +748,32 @@ function Library:CreateWindow(config)
     return self
 end
 function Library:_createSearchBar()
+    -- Kartu profil (avatar + nama) di bawah sidebar; bisa dimatikan dengan Profile = false
+    if config.Profile ~= false then
+        local me = Players.LocalPlayer
+        self._navContainer.Size = u2(1, -10, 1, -91)
+        local card = new("Frame", {
+            Parent = self._sidebar, Name = "ProfileCard", ZIndex = 6,
+            Size = u2(1, -10, 0, 46), Position = u2(0, 5, 1, -51),
+            BackgroundColor3 = colors.bg2, BackgroundTransparency = SECTION_T,
+        }, { corner(6) })
+        new("ImageLabel", {
+            Parent = card, ZIndex = 7, Size = u2(0, 34, 0, 34), Position = u2(0, 6, 0.5, -17),
+            BackgroundColor3 = colors.bg3,
+            Image = "rbxthumb://type=AvatarHeadShot&id=" .. tostring(me.UserId) .. "&w=150&h=150",
+        }, { corner() })
+        new("TextLabel", {
+            Parent = card, ZIndex = 7, Text = me.DisplayName, TextXAlignment = Enum.TextXAlignment.Left,
+            TextTruncate = Enum.TextTruncate.AtEnd, TextSize = FONT.small, TextColor3 = colors.text,
+            Size = u2(1, -50, 0, 16), Position = u2(0, 46, 0, 8),
+        })
+        new("TextLabel", {
+            Parent = card, ZIndex = 7, Text = "@" .. me.Name, TextXAlignment = Enum.TextXAlignment.Left,
+            TextTruncate = Enum.TextTruncate.AtEnd, TextSize = FONT.small, TextColor3 = colors.textDimmer,
+            Size = u2(1, -50, 0, 14), Position = u2(0, 46, 0, 24),
+        })
+    end
+
     local SEARCH_W, SEARCH_H = SIDEBAR_W - 12, 22
     local PANEL_W, ROW_H, ROW_GAP, LIST_PAD, MAX_PANEL_H = 230, 32, 2, 4, 200
     local ROW_STRIDE = ROW_H + ROW_GAP
@@ -1998,6 +2024,20 @@ local ICONS = {
     send      = "rbxassetid://122775063389583",
     home      = "rbxassetid://86450224791749",
 }
+-- Icon: nama di ICONS, "lucide:nama" / nama Lucide (map diambil sekali saat dibutuhkan), atau rbxassetid:// langsung
+local LUCIDE_URL = "https://raw.githubusercontent.com/coconut0661-spec/cookies-hub/main/library/cookies-lucide.lua"
+local LUCIDE = nil
+local function resolveIcon(name)
+    if type(name) ~= "string" or name == "" then return "" end
+    if name:find("^rbxassetid://") then return name end
+    local key = (name:gsub("^lucide:", ""):lower())
+    if ICONS[key] then return ICONS[key] end
+    if not LUCIDE then
+        local ok, map = pcall(function() return loadstring(game:HttpGet(LUCIDE_URL))() end)
+        LUCIDE = (ok and type(map) == "table") and map or {}
+    end
+    return LUCIDE[key] or ""
+end
 local function configPath(prefix, title)
     local path = prefix .. toKey(title)
     local legacy = prefix .. tostring(title):gsub("%s+", "_")
@@ -2017,7 +2057,7 @@ local function lazyHandle(handle, ensure)
         end,
     })
 end
-local function createSection(lib, page, tabName, sectionTitle, isOpen)
+local function createSection(lib, page, tabName, sectionTitle, isOpen, noHeader)
     local Section = { _library = lib, _layoutOrder = 0 }
     local queue, materialized, opened = {}, false, false
     local function materialize()
@@ -2032,10 +2072,16 @@ local function createSection(lib, page, tabName, sectionTitle, isOpen)
     local function tryMaterialize()
         if opened and lib._currentPage == tabName then materialize() end
     end
-    local container, expand = lib:CreateCategory(page, sectionTitle, isOpen, function()
+    local container, expand
+    if noHeader then
+        container, expand = page, function() end
         opened = true
-        tryMaterialize()
-    end)
+    else
+        container, expand = lib:CreateCategory(page, sectionTitle, isOpen, function()
+            opened = true
+            tryMaterialize()
+        end)
+    end
     Section._container = container
     local pageInfo = lib.pages[tabName]
     if pageInfo then table.insert(pageInfo.sections, tryMaterialize) end
@@ -2163,7 +2209,7 @@ function Library:Window(config)
     function Window:AddTab(tabConfig)
         tabConfig = tabConfig or {}
         local tabName = tostring(tabConfig.Name or "Tab")
-        local icon = type(tabConfig.Icon) == "string" and ICONS[tabConfig.Icon:lower()] or ""
+        local icon = resolveIcon(tabConfig.Icon)
         self._tabOrder = self._tabOrder + 1
         local page = lib:CreatePage(tabName, tabName, icon, self._tabOrder)
         local Tab = { _page = page, _library = lib, _sections = {} }
@@ -2172,6 +2218,18 @@ function Library:Window(config)
             table.insert(self._sections, section)
             paceBuild()
             return section
+        end
+        -- Elemen langsung di tab (tanpa header section)
+        local direct
+        local function directSection()
+            if not direct then direct = createSection(lib, page, tabName, tabName, true, true) end
+            return direct
+        end
+        for _, name in ipairs({ "AddToggle", "AddSlider", "AddDropdown", "AddInput", "AddButton", "AddParagraph" }) do
+            Tab[name] = function(_, cfg)
+                local section = directSection()
+                return section[name](section, cfg)
+            end
         end
         if self._tabOrder == 1 then lib:SetFirstPage(tabName) end
         table.insert(self._tabs, Tab)
