@@ -513,7 +513,7 @@ function Library:_createParticles(win)
     for i = 1, PARTICLE_COUNT do
         local dot = new("Frame", {
             Parent = win, ZIndex = 20, Active = false, AnchorPoint = v2(0.5, 0.5), Size = u2(0, 3, 0, 3),
-            BackgroundColor3 = colors.primary, BackgroundTransparency = 0.25,
+            BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.3,
         }, { corner() })
         list[i] = {
             frame = dot, x = math.random(), y = math.random(),
@@ -983,16 +983,24 @@ function Library:_switchPage(name)
     for _, onShown in ipairs(self.pages[name].sections) do safeCall("section build", onShown) end
     self:_flushParagraphs()
 end
-function Library:CreateCategory(parent, title, startOpen, onOpen)
+function Library:CreateCategory(parent, title, startOpen, onOpen, icon)
     local frame = new("Frame", {
         Parent = parent, ZIndex = 6, Size = u2(1, 0, 0, SECTION_H),
         BackgroundColor3 = colors.bg2, BackgroundTransparency = SECTION_T,
     }, { corner(4), new("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder }) })
     local header = new("TextButton", { Parent = frame, ZIndex = 7, LayoutOrder = 1, Size = u2(1, 0, 0, SECTION_H) })
+    local iconImg = self.resolveIcon(icon)
+    local textX = iconImg ~= "" and 30 or 10
     new("TextLabel", {
         Parent = header, ZIndex = 8, Text = title, TextSize = FONT.normal,
-        Size = u2(1, -32, 1, 0), Position = u2(0, 10, 0, 0),
+        Size = u2(1, -(textX + 32), 1, 0), Position = u2(0, textX, 0, 0),
     })
+    if iconImg ~= "" then
+        new("ImageLabel", {
+            Parent = header, ZIndex = 8, Image = iconImg, ImageColor3 = colors.primary, BackgroundTransparency = 1,
+            AnchorPoint = Vector2.new(0, 0.5), Size = u2(0, 14, 0, 14), Position = u2(0, 10, 0.5, 0),
+        })
+    end
     local arrow = new("TextLabel", {
         Parent = header, ZIndex = 8, Text = "▼", TextColor3 = colors.primary,
         TextXAlignment = Enum.TextXAlignment.Center, Size = u2(0, 18, 1, 0), Position = u2(1, -24, 0, 0),
@@ -1561,11 +1569,18 @@ function Library:CreateButton(parent, label, callback)
     self:_fillButton(frame, label, callback)
     return frame
 end
-function Library:_fillButton(frame, label, callback)
+function Library:_fillButton(frame, label, callback, iconName)
     local button = new("TextButton", {
         Parent = frame, ZIndex = 9, Text = label, TextSize = FONT.normal, AutoButtonColor = true,
         Size = u2(1, 0, 1, 0), BackgroundColor3 = colors.bg3, BackgroundTransparency = PANEL_T,
     }, { corner(5) })
+    local iconImg = self.resolveIcon(iconName)
+    if iconImg ~= "" then
+        new("ImageLabel", {
+            Parent = button, ZIndex = 10, Image = iconImg, ImageColor3 = colors.textDim, BackgroundTransparency = 1,
+            AnchorPoint = Vector2.new(0, 0.5), Size = u2(0, 14, 0, 14), Position = u2(0, 10, 0.5, 0),
+        })
+    end
     local busy = false
     button.MouseButton1Click:Connect(function()
         if busy then return end
@@ -2039,6 +2054,7 @@ local function resolveIcon(name)
     end
     return LUCIDE[key] or ""
 end
+Library.resolveIcon = resolveIcon
 local function configPath(prefix, title)
     local path = prefix .. toKey(title)
     local legacy = prefix .. tostring(title):gsub("%s+", "_")
@@ -2058,7 +2074,7 @@ local function lazyHandle(handle, ensure)
         end,
     })
 end
-local function createSection(lib, page, tabName, sectionTitle, isOpen, noHeader)
+local function createSection(lib, page, tabName, sectionTitle, isOpen, noHeader, icon)
     local Section = { _library = lib, _layoutOrder = 0 }
     local queue, materialized, opened = {}, false, false
     local function materialize()
@@ -2081,7 +2097,7 @@ local function createSection(lib, page, tabName, sectionTitle, isOpen, noHeader)
         container, expand = lib:CreateCategory(page, sectionTitle, isOpen, function()
             opened = true
             tryMaterialize()
-        end)
+        end, icon)
     end
     Section._container = container
     local pageInfo = lib.pages[tabName]
@@ -2178,7 +2194,7 @@ local function createSection(lib, page, tabName, sectionTitle, isOpen, noHeader)
         local title = cfg.Title or "Button"
         local frame = new("Frame", { ZIndex = 8, Size = u2(1, 0, 0, 28), BackgroundTransparency = 1 })
         add(title, function()
-            lib:_fillButton(frame, title, cfg.Callback)
+            lib:_fillButton(frame, title, cfg.Callback, cfg.Icon)
             return frame
         end, nil, frame)
         return frame
@@ -2214,8 +2230,8 @@ function Library:Window(config)
         self._tabOrder = self._tabOrder + 1
         local page = lib:CreatePage(tabName, tabName, icon, self._tabOrder)
         local Tab = { _page = page, _library = lib, _sections = {} }
-        function Tab:AddSection(sectionTitle, isOpen)
-            local section = createSection(lib, page, tabName, tostring(sectionTitle or "Section"), isOpen)
+        function Tab:AddSection(sectionTitle, isOpen, icon)
+            local section = createSection(lib, page, tabName, tostring(sectionTitle or "Section"), isOpen, nil, icon)
             table.insert(self._sections, section)
             paceBuild()
             return section
