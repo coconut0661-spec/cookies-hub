@@ -504,6 +504,39 @@ local function freezePage(frame)
     local size = frame.Parent.AbsoluteSize
     frame.Size = u2(0, math.max(0, size.X - 12), 0, math.max(0, size.Y - (TOPBAR_H + 10)))
 end
+-- Partikel ringan: sedikit titik kecil yang naik pelan di dalam window.
+-- Jumlah dan FPS-nya dibatasi (lebih sedikit di mobile), dan tidak jalan saat window di-minimize.
+local PARTICLE_COUNT = isMobile and 6 or 12
+local PARTICLE_STEP = 1 / (isMobile and 15 or 20)
+function Library:_createParticles(win)
+    local list = {}
+    for i = 1, PARTICLE_COUNT do
+        local dot = new("Frame", {
+            Parent = win, ZIndex = 3, AnchorPoint = v2(0.5, 0.5), Size = u2(0, 2, 0, 2),
+            BackgroundColor3 = colors.primary, BackgroundTransparency = 0.5,
+        }, { corner() })
+        list[i] = {
+            frame = dot, x = math.random(), y = math.random(),
+            speed = 0.03 + math.random() * 0.05, phase = math.random() * math.pi * 2,
+        }
+    end
+    local last, clock = os.clock(), 0
+    self:AddConnection("particles", RunService.Heartbeat:Connect(function()
+        local now = os.clock()
+        if now - last < PARTICLE_STEP then return end
+        local dt = math.min(now - last, 0.2)
+        last = now
+        if not win.Visible then return end
+        clock = clock + dt
+        for _, p in ipairs(list) do
+            p.y = p.y - p.speed * dt
+            if p.y < -0.05 then
+                p.y, p.x = 1.05, math.random()
+            end
+            p.frame.Position = u2(p.x + math.sin(clock + p.phase) * 0.02, 0, p.y, 0)
+        end
+    end))
+end
 function Library:CreateWindow(config)
     config = config or {}
     local name = config.Name or "CookiesGUI"
@@ -534,6 +567,7 @@ function Library:CreateWindow(config)
         ScaleType = Enum.ScaleType.Crop,
     }, { corner(7) })
     self._win = win
+    self:_createParticles(win)
     self._sidebar = new("Frame", {
         Parent = win, ZIndex = 4, ClipsDescendants = true, BackgroundTransparency = 1,
         Size = u2(0, SIDEBAR_W, 1, -HEADER_H), Position = u2(0, 0, 0, HEADER_H),
@@ -561,7 +595,7 @@ function Library:CreateWindow(config)
         TextSize = FONT.title, TextColor3 = colors.primary,
     })
     new("ImageLabel", {
-        Parent = header, ZIndex = 6, Image = "rbxassetid://73159504540002", ImageColor3 = colors.primary,
+        Parent = header, ZIndex = 6, Image = "rbxassetid://140592660695990", ImageColor3 = colors.primary,
         Size = u2(0, 16, 0, 16), Position = u2(0, iconX, 0.5, -8),
     })
     new("Frame", {
