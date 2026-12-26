@@ -595,7 +595,7 @@ function Library:CreateWindow(config)
         TextSize = FONT.title, TextColor3 = colors.primary,
     })
     new("ImageLabel", {
-        Parent = header, ZIndex = 6, Image = "rbxassetid://140592660695990", ImageColor3 = colors.primary,
+        Parent = header, ZIndex = 6, Image = "rbxassetid://73159504540002", ImageColor3 = colors.primary,
         Size = u2(0, 16, 0, 16), Position = u2(0, iconX, 0.5, -8),
     })
     new("Frame", {
@@ -723,7 +723,7 @@ function Library:CreateWindow(config)
         win.Visible = false
         icon = new("ImageButton", {
             Parent = gui, ZIndex = 50, Active = true, Size = u2(0, 40, 0, 40), Position = iconPos,
-            BackgroundColor3 = colors.bg2, Image = "rbxassetid://118176705805619", ScaleType = Enum.ScaleType.Fit,
+            BackgroundColor3 = colors.bg2, Image = "rbxassetid://140592660695990", ScaleType = Enum.ScaleType.Fit,
         }, { corner(6) })
         local iconStart, iconScreen
         trackDrag(icon, function()
