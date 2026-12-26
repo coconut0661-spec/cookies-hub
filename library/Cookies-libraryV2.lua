@@ -744,12 +744,13 @@ function Library:CreateWindow(config)
             self:_flushParagraphs()
         end)
     end)
+    self._showProfile = config.Profile ~= false
     self:_createSearchBar()
     return self
 end
 function Library:_createSearchBar()
     -- Kartu profil (avatar + nama) di bawah sidebar; bisa dimatikan dengan Profile = false
-    if config.Profile ~= false then
+    if self._showProfile then
         local me = Players.LocalPlayer
         self._navContainer.Size = u2(1, -10, 1, -91)
         local card = new("Frame", {
