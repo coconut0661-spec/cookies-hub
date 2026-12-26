@@ -551,21 +551,26 @@ function Library:CreateWindow(config)
         Parent = header, ZIndex = 5, Size = u2(1, -20, 0, 1), Position = u2(0, 10, 1, -1),
         BackgroundColor3 = colors.border, BackgroundTransparency = 0.62,
     })
+    local titleText = config.Title or "Cookies"
+    local titleW = math.ceil(TextService:GetTextSize(titleText, FONT.title, BOLD, v2(1000, 100)).X)
+    local iconX = 12 + titleW + 6
+    local sepX = iconX + 16 + 8
+    local subX = sepX + 14
     new("TextLabel", {
-        Parent = header, ZIndex = 6, Text = config.Title or "Cookies", Size = u2(0, 80, 1, 0), Position = u2(0, 12, 0, 0),
+        Parent = header, ZIndex = 6, Text = titleText, Size = u2(0, titleW + 4, 1, 0), Position = u2(0, 12, 0, 0),
         TextSize = FONT.title, TextColor3 = colors.primary,
     })
     new("ImageLabel", {
-        Parent = header, ZIndex = 6, Image = "rbxassetid://104332967321169", ImageColor3 = colors.primary,
-        Size = u2(0, 16, 0, 16), Position = u2(0, 58, 0.5, -8),
+        Parent = header, ZIndex = 6, Image = "rbxassetid://73159504540002", ImageColor3 = colors.primary,
+        Size = u2(0, 16, 0, 16), Position = u2(0, iconX, 0.5, -8),
     })
     new("Frame", {
-        Parent = header, ZIndex = 6, Size = u2(0, 1, 0, 16), Position = u2(0, 82, 0.5, -8),
+        Parent = header, ZIndex = 6, Size = u2(0, 1, 0, 16), Position = u2(0, sepX, 0.5, -8),
         BackgroundColor3 = colors.border, BackgroundTransparency = 0.2,
     })
-    new("TextLabel", {
-        Parent = header, ZIndex = 6, Text = config.Subtitle or "", Size = u2(0, 200, 1, 0), Position = u2(0, 96, 0, 0),
-        TextColor3 = colors.textDim,
+    local subtitle = new("TextLabel", {
+        Parent = header, ZIndex = 6, Text = config.Subtitle or "", Size = u2(1, -(subX + 140), 1, 0), Position = u2(0, subX, 0, 0),
+        TextColor3 = colors.textDim, TextTruncate = Enum.TextTruncate.AtEnd,
     })
     local minBtn = new("TextButton", {
         Parent = header, ZIndex = 7, Size = u2(0, 22, 0, 22), Position = u2(1, -28, 0.5, -11),
@@ -578,6 +583,7 @@ function Library:CreateWindow(config)
     local discordLink, discordText = "https://discord.gg/jX9eVnreV", "Discord"
     local discordTextW = math.ceil(TextService:GetTextSize(discordText, FONT.small, BOLD, v2(1000, 100)).X)
     local discordW = discordTextW + 42
+    subtitle.Size = u2(1, -(subX + 34 + discordW + 8), 1, 0)
     local discordBtn = new("TextButton", {
         Parent = header, ZIndex = 7, Size = u2(0, discordW, 0, 22), Position = u2(1, -(34 + discordW), 0.5, -11),
     })
