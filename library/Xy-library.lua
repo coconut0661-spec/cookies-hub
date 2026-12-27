@@ -18,6 +18,7 @@ local colors = {
     textDim    = rgb(170, 200, 238),
     textDimmer = rgb(116, 148, 196),
     border     = rgb(44, 78, 150),
+    reset      = rgb(60, 120, 230),
 }
 local isMobile    = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
 local WINDOW_SIZE = isMobile and v2(420, 280) or v2(560, 360)
@@ -43,6 +44,13 @@ for class, props in pairs(DEFAULTS) do
         for k, v in pairs(TEXT_DEFAULTS) do props[k] = v end
     end
 end
+-- Setiap elemen yang memakai warna dari `colors` dicatat di sini, supaya bisa diwarnai ulang saat ganti tema.
+local themed = {}
+local function colorKeyOf(value)
+    for key, c in pairs(colors) do
+        if c == value then return key end
+    end
+end
 local function new(class, props, children)
     local inst = Instance.new(class)
     for k, v in pairs(DEFAULTS[class] or {}) do inst[k] = v end
@@ -51,6 +59,12 @@ local function new(class, props, children)
     end
     for _, child in ipairs(children or {}) do child.Parent = inst end
     inst.Parent = props.Parent
+    for k, v in pairs(props) do
+        if k ~= "Parent" and typeof(v) == "Color3" then
+            local key = colorKeyOf(v)
+            if key then table.insert(themed, { inst = inst, prop = k, key = key }) end
+        end
+    end
     return inst
 end
 local function corner(radius)
@@ -187,7 +201,7 @@ end
 local CONFIG_FOLDER = "Xy_Configs"
 local LEGACY_FILE   = CONFIG_FOLDER .. "/Xy_config.json"
 local LEGACY_BACKUP = CONFIG_FOLDER .. "/Xy_config.backup.json"
-local COMPONENT_PREFIXES = { "Toggles", "Dropdowns", "MultiDropdowns", "Inputs" }
+local COMPONENT_PREFIXES = { "Toggles", "Dropdowns", "MultiDropdowns", "Inputs", "Colors", "Keybinds" }
 local Config        = Library.ConfigSystem
 local CurrentConfig, DefaultConfig = {}, {}
 local CallbackRegistry = {}
@@ -199,8 +213,17 @@ local function resolveConfigId()
     if not id or id == 0 then id = game.PlaceId end
     return tostring(id)
 end
+-- Profile aktif. nil = profile "default" (memakai nama file asli, jadi config lama tetap terbaca).
+local activeProfile = nil
+local PROFILE_PREFIX = "profile_"
+local function idPart()
+    return (resolveConfigId():gsub("[^%w_%-]", "_"))
+end
 local function configFile()
-    return ("%s/config_%s.json"):format(CONFIG_FOLDER, (resolveConfigId():gsub("[^%w_%-]", "_")))
+    if activeProfile then
+        return ("%s/%s%s__%s.json"):format(CONFIG_FOLDER, PROFILE_PREFIX, idPart(), activeProfile)
+    end
+    return ("%s/config_%s.json"):format(CONFIG_FOLDER, idPart())
 end
 local function readJson(path)
     local exists = false
@@ -236,11 +259,102 @@ local function takeLegacyConfig()
     end)
     return legacy
 end
+-- ---------------------------------------------------------------------
+-- Profile: beberapa set setting per game, bisa dipindah, dibuat, dan dihapus.
+-- ---------------------------------------------------------------------
+local function safeProfileName(name)
+    return (tostring(name or ""):gsub("[^%w_%-]", "_")):sub(1, 32)
+end
+local function profileMetaFile()
+    return ("%s/profiles_%s.json"):format(CONFIG_FOLDER, idPart())
+end
+local function readProfileMeta()
+    local data = readJson(profileMetaFile())
+    local name = data and data.active
+    activeProfile = (type(name) == "string" and name ~= "" and name ~= "default") and name or nil
+end
+local function writeProfileMeta()
+    pcall(function()
+        if isfolder and makefolder and not isfolder(CONFIG_FOLDER) then makefolder(CONFIG_FOLDER) end
+        writefile(profileMetaFile(), HttpService:JSONEncode({ active = activeProfile or "default" }))
+    end)
+end
+function Config.GetProfile()
+    return activeProfile or "default"
+end
+function Config.ListProfiles()
+    local names = {}
+    local ok, files = pcall(function()
+        if type(listfiles) ~= "function" or type(isfolder) ~= "function" or not isfolder(CONFIG_FOLDER) then
+            return {}
+        end
+        return listfiles(CONFIG_FOLDER)
+    end)
+    if ok and type(files) == "table" then
+        local prefix = PROFILE_PREFIX .. idPart() .. "__"
+        for _, path in ipairs(files) do
+            local base = tostring(path):match("([^/\\]+)$") or tostring(path)
+            if base:sub(1, #prefix) == prefix and base:sub(-5) == ".json" then
+                names[#names + 1] = base:sub(#prefix + 1, -6)
+            end
+        end
+    end
+    table.sort(names)
+    table.insert(names, 1, "default")
+    return names
+end
+function Config.SwitchProfile(name)
+    local target
+    if name ~= nil and name ~= "default" then
+        target = safeProfileName(name)
+        if target == "" then return false end
+    end
+    if target == activeProfile then return true end
+    Config.Save() -- simpan profile yang sedang dipakai sebelum pindah
+    isDirty = false
+    cancelThread(saveThread)
+    saveThread = nil
+    activeProfile = target
+    writeProfileMeta()
+    Config.Load()
+    return true
+end
+function Config.CreateProfile(name)
+    local target = safeProfileName(name)
+    if target == "" or target == "default" then
+        return false, "Nama profile tidak valid."
+    end
+    for _, existing in ipairs(Config.ListProfiles()) do
+        if existing == target then
+            return false, "Profile itu sudah ada."
+        end
+    end
+    Config.Save()
+    activeProfile = target
+    writeProfileMeta()
+    return Config.Save() -- isi profile baru = setting yang sedang aktif
+end
+function Config.DeleteProfile(name)
+    local target = safeProfileName(name)
+    if target == "" or target == "default" then
+        return false, "Profile default tidak bisa dihapus."
+    end
+    if activeProfile == target then
+        Config.SwitchProfile("default")
+    end
+    pcall(function()
+        local path = ("%s/%s%s__%s.json"):format(CONFIG_FOLDER, PROFILE_PREFIX, idPart(), target)
+        if isfile(path) then delfile(path) end
+    end)
+    return true
+end
+
 function Config.Load()
     CurrentConfig = deepCopy(DefaultConfig)
     migratedFromLegacy = false
+    readProfileMeta()
     local loaded, exists = readJson(configFile())
-    if not loaded and not exists then
+    if not loaded and not exists and not activeProfile then
         loaded = takeLegacyConfig()
         migratedFromLegacy = loaded ~= nil
     end
@@ -575,7 +689,7 @@ function Library:CreateWindow(config)
         BackgroundColor3 = colors.bg1, BackgroundTransparency = PANEL_T,
     }, { corner(7) })
     new("ImageLabel", {
-        Parent = win, ZIndex = 3, Name = "Background", Image = "rbxassetid://77830137050016",
+        Parent = win, ZIndex = 3, Name = "Background", Image = "rbxassetid://126211561293395",
         Size = u2(1, 0, 1, 0), BackgroundTransparency = 1, ImageTransparency = 0.5,
         ScaleType = Enum.ScaleType.Crop,
     }, { corner(7) })
@@ -608,7 +722,7 @@ function Library:CreateWindow(config)
         TextSize = FONT.title, TextColor3 = colors.primary,
     })
     new("ImageLabel", {
-        Parent = header, ZIndex = 6, Image = "rbxassetid://73159504540002", ImageColor3 = colors.primary,
+        Parent = header, ZIndex = 6, Image = "rbxassetid://83380517901735", ImageColor3 = colors.primary,
         Size = u2(0, 16, 0, 16), Position = u2(0, iconX, 0.5, -8),
     })
     new("Frame", {
@@ -757,7 +871,7 @@ function Library:CreateWindow(config)
         win.Visible = false
         icon = new("ImageButton", {
             Parent = gui, ZIndex = 50, Active = true, Size = u2(0, 40, 0, 40), Position = iconPos,
-            BackgroundColor3 = colors.bg2, Image = "rbxassetid://88139781014507", ScaleType = Enum.ScaleType.Fit,
+            BackgroundColor3 = colors.bg2, Image = "rbxassetid://140592660695990", ScaleType = Enum.ScaleType.Fit,
         }, { corner(6) })
         local iconStart, iconScreen
         trackDrag(icon, function()
@@ -1815,6 +1929,7 @@ function Library:MakeNotify(config)
         content = tostring(config.Content or ""),
         color   = typeof(config.Color) == "Color3" and config.Color or colors.primary,
         delay   = math.clamp(delay, 1, 60),
+        icon    = Library.resolveIcon(config.Icon), -- "" when no icon is given
     }
     item.key = item.title .. "\0" .. item.desc .. "\0" .. item.content
     self._notifQueue = self._notifQueue or {}
@@ -1866,6 +1981,10 @@ function Library:_getNotifyUI()
     ui.title = new("TextLabel", {
         Parent = ui.card, ZIndex = 2, TextSize = FONT.normal, TextTruncate = Enum.TextTruncate.AtEnd,
         Size = u2(0, NOTIFY.TEXT_W - 36, 0, NOTIFY.TITLE_H), Position = u2(0, NOTIFY.TEXT_X, 0, NOTIFY.PAD_Y),
+    })
+    ui.icon = new("ImageLabel", {
+        Parent = ui.card, ZIndex = 2, Visible = false, BackgroundTransparency = 1, Image = "",
+        Size = u2(0, 14, 0, 14), Position = u2(0, NOTIFY.TEXT_X, 0, NOTIFY.PAD_Y),
     })
     local function bodyLabel(font, color)
         return new("TextLabel", {
@@ -1920,6 +2039,14 @@ function Library:_showNextNotify()
     end
     ui.title.Text = item.title
     ui.bar.BackgroundColor3 = item.color
+    -- Ikon di kiri judul. Judul bergeser ke kanan kalau ada ikon.
+    local hasIcon = item.icon ~= ""
+    ui.icon.Visible = hasIcon
+    ui.icon.Image = item.icon
+    ui.icon.ImageColor3 = item.color
+    local titleShift = hasIcon and 18 or 0
+    ui.title.Position = u2(0, NOTIFY.TEXT_X + titleShift, 0, NOTIFY.PAD_Y)
+    ui.title.Size = u2(0, NOTIFY.TEXT_W - 36 - titleShift, 0, NOTIFY.TITLE_H)
     placeBody(ui.desc, item.desc, MEDIUM)
     placeBody(ui.content, item.content, REGULAR)
     ui.card.Size = u2(0, NOTIFY.WIDTH, 0, y + NOTIFY.PAD_Y)
@@ -1991,6 +2118,63 @@ local function addConfirmButton(section, title, confirmColor, onConfirm)
 end
 function Library:_createConfigTab(window)
     local tab = window:AddTab({ Name = "Config", Icon = "loop" })
+    tab:AddSection("Appearance", true):AddDropdown({
+        Title = "Theme",
+        Options = Library.ThemeNames,
+        Default = "Xy Night",
+        Callback = function(name)
+            self:SetTheme(name)
+        end,
+    })
+
+    -- Profile: beberapa set setting. Dropdown dan input di sini tidak disimpan (NoSave), karena pilihan profile disimpan sendiri.
+    local profileSection = tab:AddSection("Profiles", true)
+    local profileDropdown = profileSection:AddDropdown({
+        Title = "Active Profile",
+        NoSave = true,
+        Options = Config.ListProfiles(),
+        Default = Config.GetProfile(),
+        Callback = function(name)
+            if name == Config.GetProfile() then return end
+            local before = snapshotConfig()
+            Config.SwitchProfile(name)
+            applyChangedConfig(before)
+            self:MakeNotify({ Title = "Profile", Description = "Pindah ke profile '" .. name .. "'", Delay = 2 })
+        end,
+    })
+    local function refreshProfiles(selectName)
+        profileDropdown:SetOptions(Config.ListProfiles())
+        profileDropdown:SetValue(selectName or Config.GetProfile())
+    end
+    local newProfileName = profileSection:AddInput({
+        Title = "New Profile Name",
+        NoSave = true,
+        Placeholder = "contoh: farm-aman",
+    })
+    profileSection:AddButton({
+        Title = "Create Profile",
+        Callback = function()
+            local ok, err = Config.CreateProfile(newProfileName:GetValue())
+            if ok then
+                refreshProfiles(Config.GetProfile())
+                self:MakeNotify({ Title = "Profile", Description = "Profile dibuat dan dipakai.", Color = colors.success, Delay = 2 })
+            else
+                self:MakeNotify({ Title = "Profile", Description = tostring(err or "Gagal membuat profile."), Color = colors.danger, Delay = 3 })
+            end
+        end,
+    })
+    addConfirmButton(profileSection, "Delete Active Profile", colors.danger, function()
+        local name = Config.GetProfile()
+        if name == "default" then
+            self:MakeNotify({ Title = "Profile", Description = "Profile default tidak bisa dihapus.", Color = colors.danger, Delay = 2 })
+            return
+        end
+        local before = snapshotConfig()
+        Config.DeleteProfile(name)
+        applyChangedConfig(before)
+        refreshProfiles("default")
+        self:MakeNotify({ Title = "Profile", Description = "Profile '" .. name .. "' dihapus.", Color = colors.danger, Delay = 2 })
+    end)
     tab:AddSection("Auto Save"):AddToggle({
         Title = "Auto Save Config",
         Default = true,
@@ -2014,7 +2198,7 @@ function Library:_createConfigTab(window)
             })
         end,
     })
-    addConfirmButton(section, "Reset to Default", rgb(60, 120, 230), function()
+    addConfirmButton(section, "Reset to Default", colors.reset, function()
         local before = snapshotConfig()
         Config.Reset()
         applyChangedConfig(before)
@@ -2274,6 +2458,292 @@ local function createSection(lib, page, tabName, sectionTitle, isOpen, noHeader,
         end, nil, frame)
         return frame
     end
+    -- Geser pointer (mouse/sentuh) di atas sebuah elemen: onPoint dipanggil saat ditekan dan saat digeser.
+    local function pointerDrag(element, onPoint)
+        element.InputBegan:Connect(function(input)
+            local t = input.UserInputType
+            if t ~= Enum.UserInputType.MouseButton1 and t ~= Enum.UserInputType.Touch then return end
+            onPoint(input.Position)
+            local moveConn, endConn
+            moveConn = UserInputService.InputChanged:Connect(function(i)
+                local mt = i.UserInputType
+                if mt == Enum.UserInputType.MouseMovement or mt == Enum.UserInputType.Touch then
+                    onPoint(i.Position)
+                end
+            end)
+            endConn = UserInputService.InputEnded:Connect(function(i)
+                local et = i.UserInputType
+                if et == Enum.UserInputType.MouseButton1 or et == Enum.UserInputType.Touch then
+                    moveConn:Disconnect()
+                    endConn:Disconnect()
+                end
+            end)
+        end)
+    end
+    -- Posisi pointer relatif ke elemen, dalam rentang 0..1 untuk X dan Y.
+    local function relativePoint(element, pos)
+        local abs, size = element.AbsolutePosition, element.AbsoluteSize
+        local x = math.clamp((pos.X - abs.X) / math.max(size.X, 1), 0, 1)
+        local y = math.clamp((pos.Y - abs.Y) / math.max(size.Y, 1), 0, 1)
+        return x, y
+    end
+
+    -- Color picker: baris dengan kotak warna. Diklik untuk membuka panel (kotak saturasi, bar hue, dan input hex).
+    function Section:AddColorPicker(cfg)
+        cfg = cfg or {}
+        local title = cfg.Title or "Color"
+        local callback = cfg.Callback
+        local path = not cfg.NoSave and configPath("Colors.", title) or nil
+        local function toHex(c)
+            return ("#%02X%02X%02X"):format(math.round(c.R * 255), math.round(c.G * 255), math.round(c.B * 255))
+        end
+        local function fromHex(text)
+            if type(text) ~= "string" then return nil end
+            local ok, c = pcall(Color3.fromHex, text)
+            return ok and c or nil
+        end
+        local defaultColor = typeof(cfg.Default) == "Color3" and cfg.Default or fromHex(cfg.Default) or rgb(255, 255, 255)
+        local initial = fromHex(Config.Get(path, nil)) or defaultColor
+        local hue, sat, val = 0, 0, 1
+        local current = defaultColor
+        local expanded = false
+        local ui = {}
+
+        local function paint()
+            current = Color3.fromHSV(hue, sat, val)
+            if not ui.swatch then return end
+            ui.swatch.BackgroundColor3 = current
+            ui.sv.BackgroundColor3 = Color3.fromHSV(hue, 1, 1)
+            ui.svCursor.Position = u2(sat, 0, 1 - val, 0)
+            ui.hueCursor.Position = u2(0.5, 0, hue, 0)
+            if not ui.hexBox:IsFocused() then ui.hexBox.Text = toHex(current) end
+        end
+        local function setHSV(h, s, v, fromUser)
+            hue, sat, val = h, s, v
+            paint()
+            if fromUser then
+                if path then saveValue(path, toHex(current)) end
+                if callback then fireCallback("colorpicker '" .. title .. "'", callback, current) end
+            end
+        end
+        local function setColor(color, fromUser)
+            local h, s, v = color:ToHSV()
+            if s > 0.001 and v > 0.001 then hue = h end -- jaga hue saat warna hitam/putih
+            setHSV(hue, s, v, fromUser)
+        end
+
+        local function build(parent, order)
+            local frame = new("Frame", {
+                ZIndex = 7, LayoutOrder = order or 0, Size = u2(1, 0, 0, 28), BackgroundTransparency = 1,
+            })
+            new("TextLabel", {
+                Parent = frame, ZIndex = 8, Text = title, TextSize = FONT.normal, TextXAlignment = LEFT,
+                Size = u2(1, -60, 0, 28), BackgroundTransparency = 1,
+            })
+            local header = new("TextButton", {
+                Parent = frame, ZIndex = 8, Text = "", AutoButtonColor = false,
+                Size = u2(1, 0, 0, 28), BackgroundTransparency = 1,
+            })
+            ui.swatch = new("TextButton", {
+                Parent = frame, ZIndex = 9, Text = "", AutoButtonColor = false,
+                AnchorPoint = v2(1, 0.5), Position = u2(1, -6, 0, 14), Size = u2(0, 34, 0, 16),
+            }, { corner(4), new("UIStroke", { Color = colors.border, Thickness = 1 }) })
+            ui.swatch.BackgroundColor3 = current
+
+            ui.panel = new("Frame", {
+                Parent = frame, ZIndex = 7, Visible = false, Position = u2(0, 0, 0, 30),
+                Size = u2(1, 0, 0, 126), BackgroundTransparency = 1,
+            })
+            ui.sv = new("TextButton", {
+                Parent = ui.panel, ZIndex = 8, Text = "", AutoButtonColor = false, Active = true,
+                Position = u2(0, 0, 0, 0), Size = u2(1, -28, 0, 96), ClipsDescendants = true,
+            }, { corner(5) })
+            local whiteLayer = new("Frame", { Parent = ui.sv, ZIndex = 9, Size = u2(1, 0, 1, 0) })
+            whiteLayer.BackgroundColor3 = Color3.new(1, 1, 1)
+            new("UIGradient", { Parent = whiteLayer, Transparency = NumberSequence.new(0, 1) })
+            local blackLayer = new("Frame", { Parent = ui.sv, ZIndex = 9, Size = u2(1, 0, 1, 0) })
+            blackLayer.BackgroundColor3 = Color3.new(0, 0, 0)
+            new("UIGradient", { Parent = blackLayer, Rotation = 90, Transparency = NumberSequence.new(1, 0) })
+            ui.svCursor = new("Frame", {
+                Parent = ui.sv, ZIndex = 11, AnchorPoint = v2(0.5, 0.5), Size = u2(0, 8, 0, 8),
+                BackgroundTransparency = 1,
+            }, { corner(), new("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 2 }) })
+
+            ui.hue = new("TextButton", {
+                Parent = ui.panel, ZIndex = 8, Text = "", AutoButtonColor = false,
+                Position = u2(1, -20, 0, 0), Size = u2(0, 20, 0, 96),
+            }, { corner(4) })
+            ui.hue.BackgroundColor3 = Color3.new(1, 1, 1)
+            new("UIGradient", {
+                Parent = ui.hue, Rotation = 90,
+                Color = ColorSequence.new({
+                    ColorSequenceKeypoint.new(0, rgb(255, 0, 0)),
+                    ColorSequenceKeypoint.new(1 / 6, rgb(255, 255, 0)),
+                    ColorSequenceKeypoint.new(2 / 6, rgb(0, 255, 0)),
+                    ColorSequenceKeypoint.new(3 / 6, rgb(0, 255, 255)),
+                    ColorSequenceKeypoint.new(4 / 6, rgb(0, 0, 255)),
+                    ColorSequenceKeypoint.new(5 / 6, rgb(255, 0, 255)),
+                    ColorSequenceKeypoint.new(1, rgb(255, 0, 0)),
+                }),
+            })
+            ui.hueCursor = new("Frame", {
+                Parent = ui.hue, ZIndex = 10, AnchorPoint = v2(0.5, 0.5), Size = u2(1, 4, 0, 4),
+                BackgroundTransparency = 1,
+            }, { new("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 2 }) })
+
+            ui.hexBox = new("TextBox", {
+                Parent = ui.panel, ZIndex = 8, Position = u2(0, 0, 0, 100), Size = u2(0, 90, 0, 20),
+                Text = "", ClearTextOnFocus = false, TextSize = FONT.small,
+                BackgroundColor3 = colors.bg3, BackgroundTransparency = PANEL_T,
+            }, { corner(4) })
+            ui.hexBox.FocusLost:Connect(function()
+                local c = fromHex(ui.hexBox.Text)
+                if c then setColor(c, true) else paint() end
+            end)
+
+            local function setExpanded(state)
+                expanded = state
+                ui.panel.Visible = state
+                frame.Size = u2(1, 0, 0, state and 158 or 28)
+            end
+            header.Activated:Connect(function() setExpanded(not expanded) end)
+            ui.swatch.Activated:Connect(function() setExpanded(not expanded) end)
+
+            pointerDrag(ui.sv, function(pos)
+                local x, y = relativePoint(ui.sv, pos)
+                setHSV(hue, x, 1 - y, true)
+            end)
+            pointerDrag(ui.hue, function(pos)
+                local _, y = relativePoint(ui.hue, pos)
+                setHSV(y, sat, val, true)
+            end)
+
+            paint()
+            frame.Parent = parent
+            return frame
+        end
+
+        registerCallback(path, function(hex)
+            local c = fromHex(hex)
+            if c and callback then callback(c) end
+        end, "colorpicker", toHex(defaultColor), function(hex)
+            local c = fromHex(hex)
+            if c then setColor(c, false) end
+        end)
+        setColor(initial, false)
+        add(title, build)
+        return {
+            SetValue = function(_, value)
+                local c = typeof(value) == "Color3" and value or fromHex(value)
+                if c then setColor(c, true) end
+            end,
+            GetValue = function() return current end,
+        }
+    end
+
+    -- Keybind: klik tombol, tekan satu tombol untuk mengikatnya. Esc membatalkan, Backspace menghapus ikatan.
+    function Section:AddKeybind(cfg)
+        cfg = cfg or {}
+        local title = cfg.Title or "Keybind"
+        local callback = cfg.Callback
+        local path = not cfg.NoSave and configPath("Keybinds.", title) or nil
+        local function keyFromName(name)
+            if type(name) ~= "string" or name == "" then return nil end
+            local ok, key = pcall(function() return Enum.KeyCode[name] end)
+            return ok and key or nil
+        end
+        local defaultKey = typeof(cfg.Default) == "EnumItem" and cfg.Default or keyFromName(cfg.Default)
+        local stored = Config.Get(path, nil)
+        local current
+        if stored == nil then
+            current = defaultKey
+        else
+            current = keyFromName(stored)
+        end
+        local ui = {}
+        local listening = false
+        local listenConn
+
+        local function paint()
+            if ui.button then
+                ui.button.Text = listening and "..." or (current and current.Name or "None")
+            end
+        end
+        local function setKey(key, fromUser)
+            current = key
+            paint()
+            if fromUser and path then saveValue(path, key and key.Name or "") end
+        end
+        local function stopListening()
+            listening = false
+            if listenConn then
+                listenConn:Disconnect()
+                listenConn = nil
+            end
+            paint()
+        end
+        local function startListening()
+            if listening then return stopListening() end
+            listening = true
+            paint()
+            listenConn = UserInputService.InputBegan:Connect(function(input)
+                if input.UserInputType ~= Enum.UserInputType.Keyboard then return end
+                if input.KeyCode == Enum.KeyCode.Escape then
+                    stopListening()
+                    return
+                end
+                if input.KeyCode == Enum.KeyCode.Backspace then
+                    setKey(nil, true)
+                else
+                    setKey(input.KeyCode, true)
+                end
+                stopListening()
+            end)
+        end
+
+        local trigger = UserInputService.InputBegan:Connect(function(input, gameProcessed)
+            if gameProcessed or listening or not current then return end
+            if input.UserInputType == Enum.UserInputType.Keyboard and input.KeyCode == current and callback then
+                fireCallback("keybind '" .. title .. "'", callback, current)
+            end
+        end)
+        lib:AddConnection("keybind_" .. lib:_nextConnId(), trigger)
+
+        local function build(parent, order)
+            local frame = new("Frame", {
+                ZIndex = 7, LayoutOrder = order or 0, Size = u2(1, 0, 0, 28), BackgroundTransparency = 1,
+            })
+            new("TextLabel", {
+                Parent = frame, ZIndex = 8, Text = title, TextSize = FONT.normal, TextXAlignment = LEFT,
+                Size = u2(1, -100, 1, 0), BackgroundTransparency = 1,
+            })
+            ui.button = new("TextButton", {
+                Parent = frame, ZIndex = 8, Text = "", AutoButtonColor = false,
+                AnchorPoint = v2(1, 0.5), Position = u2(1, -4, 0.5, 0), Size = u2(0, 90, 0, 20),
+                BackgroundColor3 = colors.bg3, BackgroundTransparency = PANEL_T,
+            }, { corner(4) })
+            ui.button.Activated:Connect(startListening)
+            paint()
+            frame.Parent = parent
+            return frame
+        end
+
+        registerCallback(path, nil, "keybind", defaultKey and defaultKey.Name or nil, function(name)
+            if name == nil then
+                setKey(defaultKey, false)
+            else
+                setKey(keyFromName(name), false)
+            end
+        end)
+        add(title, build)
+        return {
+            SetValue = function(_, key)
+                setKey(typeof(key) == "EnumItem" and key or keyFromName(key), true)
+            end,
+            GetValue = function() return current end,
+        }
+    end
+
     function Section:AddParagraph(cfg)
         local paragraph, build = lib:_makeParagraph(cfg or {})
         local ensure = add(nil, build)
@@ -2281,8 +2751,48 @@ local function createSection(lib, page, tabName, sectionTitle, isOpen, noHeader,
     end
     return Section
 end
+-- Tema bawaan. Setiap tema harus punya semua key di tabel `colors`.
+local THEMES = {
+    ["Xy Night"] = {
+        primary = rgb(74, 158, 255), success = rgb(34, 197, 94), danger = rgb(220, 50, 50),
+        bg1 = rgb(6, 10, 30), bg2 = rgb(11, 18, 46), bg3 = rgb(20, 32, 76), bg4 = rgb(32, 50, 108),
+        text = rgb(236, 246, 255), textDim = rgb(170, 200, 238), textDimmer = rgb(116, 148, 196),
+        border = rgb(44, 78, 150), reset = rgb(60, 120, 230),
+    },
+    ["Purple"] = {
+        primary = rgb(139, 92, 246), success = rgb(34, 197, 94), danger = rgb(220, 50, 50),
+        bg1 = rgb(14, 14, 18), bg2 = rgb(22, 22, 28), bg3 = rgb(32, 32, 40), bg4 = rgb(44, 44, 54),
+        text = rgb(238, 238, 245), textDim = rgb(185, 185, 198), textDimmer = rgb(130, 130, 145),
+        border = rgb(58, 58, 72), reset = rgb(139, 92, 246),
+    },
+    ["Ocean"] = {
+        primary = rgb(34, 190, 230), success = rgb(34, 197, 94), danger = rgb(220, 50, 50),
+        bg1 = rgb(5, 18, 28), bg2 = rgb(9, 30, 44), bg3 = rgb(16, 48, 68), bg4 = rgb(26, 68, 92),
+        text = rgb(230, 248, 255), textDim = rgb(160, 210, 225), textDimmer = rgb(105, 150, 170),
+        border = rgb(30, 90, 115), reset = rgb(34, 150, 200),
+    },
+    ["Emerald"] = {
+        primary = rgb(52, 211, 153), success = rgb(34, 197, 94), danger = rgb(220, 50, 50),
+        bg1 = rgb(6, 20, 16), bg2 = rgb(10, 32, 26), bg3 = rgb(18, 50, 40), bg4 = rgb(28, 70, 58),
+        text = rgb(236, 255, 246), textDim = rgb(170, 225, 205), textDimmer = rgb(110, 160, 140),
+        border = rgb(34, 95, 78), reset = rgb(40, 170, 120),
+    },
+}
+Library.ThemeNames = { "Xy Night", "Purple", "Ocean", "Emerald" }
+function Library:SetTheme(name)
+    local theme = THEMES[name]
+    if not theme then return false end
+    -- `colors` is an upvalue used everywhere, so updating it in place affects new elements too.
+    for key, value in pairs(theme) do colors[key] = value end
+    for _, entry in ipairs(themed) do
+        entry.inst[entry.prop] = colors[entry.key]
+    end
+    self._themeName = name
+    return true
+end
 function Library:Window(config)
     config = config or {}
+    if config.Theme then self:SetTheme(config.Theme) end
     self:CreateWindow({ Name = "CookiesGui", Title = config.Title or "Cookies", Subtitle = config.Footer or "" })
     self:AddConnection("buildPacer", RunService.RenderStepped:Connect(function() frameId = frameId + 1 end))
     buildFrame, buildStart = frameId, os.clock()
