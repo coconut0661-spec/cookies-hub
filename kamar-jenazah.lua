@@ -1,5 +1,5 @@
 -- ==========================================
--- ADONIS BYPASS
+-- ADONIS BYPASS (tidak diubah)
 -- ==========================================
 print("Adonis Anti-Cheat Bypass activated.")
 local getinfo = getinfo or debug.getinfo
@@ -52,10 +52,11 @@ local Old; Old = hookfunction(getrenv().debug.info, newcclosure(function(...)
 end))
 
 setthreadidentity(7)
+
 -- ==========================================
--- COOKIES HUB - MORGUE SHIFT
+-- COOKIES HUB - MORGUE SHIFT (Cookies V2)
 -- ==========================================
-local WindUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Footagesus/WindUI/main/dist/main.lua"))()
+local Library = loadstring(game:HttpGet("https://raw.githubusercontent.com/coconut0661-spec/cookies-hub/main/library/Cookies-libraryV2.lua"))()
 
 local VERSION = "1.0.0"
 
@@ -75,8 +76,6 @@ local VirtualInputManager = game:GetService("VirtualInputManager")
 local TweenService = game:GetService("TweenService")
 
 local DISCORD_LINK = "https://discord.gg/jX9eVnreV"
-local BACKGROUND = "rbxassetid://112323741848507"
-local thumb = "rbxassetid://106645359777561"
 
 local GAME_PLACE_ID = game.PlaceId
 local GAME_NAME = "Unknown"
@@ -93,7 +92,7 @@ local Session = { alive = true }
 -- HELPER
 -- ==========================================
 local function Notify(title, content, duration)
-    WindUI:Notify({ Title = title, Content = content, Duration = duration or 3 })
+    Library:MakeNotify({ Title = title, Description = content, Delay = duration or 3 })
 end
 
 local function Try(name, fn)
@@ -190,33 +189,29 @@ local function safeTeleport(targetPos, options)
 
     local hum = getHum()
 
-    -- 1) Pindah ke Physics state (client-side skip anti-cheat)
     if hum then
         pcall(function()
             hum:ChangeState(Enum.HumanoidStateType.Physics)
         end)
-        task.wait() -- 1 frame
+        task.wait()
     end
 
-    -- 2) Instant CFrame teleport
     local ok = pcall(function()
         hrp.CFrame = CFrame.new(targetPos)
     end)
 
-    -- 3) Reset velocity biar ga mental
     pcall(function()
         hrp.AssemblyLinearVelocity = Vector3.zero
         hrp.AssemblyAngularVelocity = Vector3.zero
     end)
 
-    -- 4) Kembalikan state
     if hum then
         pcall(function()
             hum:ChangeState(Enum.HumanoidStateType.GettingUp)
         end)
     end
 
-    task.wait() -- 1 frame
+    task.wait()
 
     teleportActive = false
     return ok
@@ -285,90 +280,65 @@ task.spawn(function()
 end)
 
 -- ==========================================
--- TEMA & WINDOW
+-- WINDOW
 -- ==========================================
-WindUI:AddTheme({
-    Name = "CookiesMono",
-    Primary = Color3.fromHex("#5a8dd6"),
-    Slider = Color3.fromHex("#4fc3ff"),
-    Text = Color3.fromHex("#e6f0ff"),
-    PanelBackground = Color3.fromHex("#0a0d1f"),
-})
-WindUI:SetTheme("CookiesMono")
-
-local Window = WindUI:CreateWindow({
+local Window = Library:Window({
     Title = "Cookies Hub | v" .. VERSION,
-    Author = "Cookies",
-    Folder = "CookiesHub",
-    Icon = "cookie",
-    Size = UDim2.fromOffset(640, 520),
-    MinSize = Vector2.new(560, 380),
-    MaxSize = Vector2.new(850, 600),
-    ToggleKey = Enum.KeyCode.RightShift,
-    Theme = "CookiesMono",
-    Transparent = true,
-    Resizable = true,
-    SideBarWidth = 200,
-    Background = BACKGROUND,
-    BackgroundImageTransparency = 0.4,
-    HideSearchBar = true,
-    ScrollBarEnabled = false,
-    HasOutline = false,
-    User = { Enabled = true, Anonymous = false },
-})
-
-Window:EditOpenButton({
-    Title = "Cookies Hub",
-    Icon = "cookie",
-    CornerRadius = UDim.new(0, 16),
-    StrokeThickness = 2,
-    Color = ColorSequence.new(Color3.fromHex("#3B82F6"), Color3.fromHex("#8B5CF6")),
-    OnlyMobile = false,
-    Enabled = true,
-    Draggable = true,
+    Footer = DISCORD_LINK,
+    ConfigId = "morgue_shift",
 })
 
 -- ==========================================
 -- TAB: INFO
 -- ==========================================
-local InfoTab = Window:Tab({ Title = "Info", Icon = "info" })
+local InfoTab = Window:AddTab({ Name = "Info", Icon = "lucide:info" })
 
 Try("Info", function()
-    InfoTab:Section({ Title = "Tentang Cookies Hub", Icon = "cookie" })
-    InfoTab:Paragraph({
+    local InfoSec = InfoTab:AddSection("Tentang Cookies Hub", true, "lucide:cookie")
+    InfoSec:AddParagraph({
         Title = "Cookies Hub",
-        Desc = "Script gratis yang tidak menggunakan key. Instant teleport — anti-detect.",
-        Color = Color3.fromHex("#1c1640"),
-        Thumbnail = thumb,
-        ThumbnailSize = 80,
-        ImageSize = 40,
-        Locked = false,
-        Buttons = { { Icon = "message-circle", Title = "Discord", Callback = function() CopyText(DISCORD_LINK, "Discord") end } },
+        Content = "Script gratis yang tidak menggunakan key. Instant teleport — anti-detect.",
+    })
+    InfoSec:AddButton({
+        Title = "Discord",
+        Icon = "discord",
+        Callback = function() CopyText(DISCORD_LINK, "Discord") end,
     })
 
-    InfoTab:Divider()
-    InfoTab:Section({ Title = "Informasi Server", Icon = "server" })
-    InfoTab:Paragraph({ Title = "Versi Script:", Desc = "Cookies Hub v" .. VERSION, Buttons = { { Icon = "code", Title = "Copy", Callback = function() CopyText("v" .. VERSION, "Versi") end } } })
-    InfoTab:Paragraph({ Title = "Nama Game:", Desc = GAME_NAME, Buttons = { { Icon = "copy", Title = "Copy", Callback = function() CopyText(GAME_NAME, "Game") end } } })
-    InfoTab:Paragraph({ Title = "Place ID:", Desc = tostring(GAME_PLACE_ID), Buttons = { { Icon = "clipboard", Title = "Copy", Callback = function() CopyText(tostring(GAME_PLACE_ID), "Place ID") end } } })
+    local ServerSec = InfoTab:AddSection("Informasi Server", false, "lucide:server")
+    ServerSec:AddParagraph({ Title = "Versi Script:", Content = "Cookies Hub v" .. VERSION })
+    ServerSec:AddParagraph({ Title = "Nama Game:", Content = GAME_NAME })
+    ServerSec:AddParagraph({ Title = "Place ID:", Content = tostring(GAME_PLACE_ID) })
 
-    local playerCountParagraph = InfoTab:Paragraph({ Title = "Jumlah Pemain:", Desc = tostring(#Players:GetPlayers()) .. " / " .. tostring(Players.MaxPlayers) })
+    local playerCountParagraph = ServerSec:AddParagraph({
+        Title = "Jumlah Pemain:",
+        Content = tostring(#Players:GetPlayers()) .. " / " .. tostring(Players.MaxPlayers),
+    })
     task.spawn(function()
         while task.wait(5) do
-            pcall(function() playerCountParagraph:SetDesc(tostring(#Players:GetPlayers()) .. " / " .. tostring(Players.MaxPlayers)) end)
+            pcall(function()
+                playerCountParagraph:SetContent(tostring(#Players:GetPlayers()) .. " / " .. tostring(Players.MaxPlayers))
+            end)
         end
     end)
 
-    InfoTab:Divider()
-    InfoTab:Section({ Title = "Aksi Cepat", Icon = "zap" })
-    InfoTab:Button({ Title = "Rejoin Server", Icon = "refresh-cw", Callback = function() Rejoin() end })
-    InfoTab:Button({ Title = "Server Hop", Icon = "shuffle", Callback = function() ServerHop() end })
+    local ActionSec = InfoTab:AddSection("Aksi Cepat", false, "lucide:zap")
+    ActionSec:AddButton({
+        Title = "Rejoin Server",
+        Icon = "lucide:refresh-cw",
+        Callback = function() Rejoin() end,
+    })
+    ActionSec:AddButton({
+        Title = "Server Hop",
+        Icon = "lucide:shuffle",
+        Callback = function() ServerHop() end,
+    })
 end)
 
 -- ==========================================
 -- TAB: UTILITY
 -- ==========================================
-local UtilityTab = Window:Tab({ Title = "Utility", Icon = "wrench" })
+local UtilityTab = Window:AddTab({ Name = "Utility", Icon = "lucide:wrench" })
 
 -- ---------- Anti-Jumpscare ----------
 local antiJumpscareEnabled = false
@@ -443,11 +413,10 @@ local function removeAntiJumpscare()
     jumpscareHooked = false
 end
 
-UtilityTab:Section({ Title = "Anti-Jumpscare", Icon = "shield-check" })
-UtilityTab:Toggle({
+local JumpSec = UtilityTab:AddSection("Anti-Jumpscare", true, "lucide:shield-check")
+JumpSec:AddToggle({
     Title = "Anti-Jumpscare",
-    Desc = "Blok semua jumpscare (Sundel, Genderuwo, dll)",
-    Value = false,
+    Default = false,
     Callback = function(v)
         antiJumpscareEnabled = v
         if v then
@@ -480,11 +449,11 @@ task.spawn(function()
 end)
 
 -- ==========================================
--- FAST HOLD (No Delay ProximityPrompt)
+-- FAST HOLD
 -- ==========================================
 local noDelayOn = false
 local conn = nil
-local originalHold = setmetatable({}, { __mode = "k" }) -- simpan HoldDuration asli per prompt
+local originalHold = setmetatable({}, { __mode = "k" })
 
 local function applyNoDelay(prompt)
     if originalHold[prompt] == nil then
@@ -522,12 +491,10 @@ local function setNoDelay(enabled)
     end
 end
 
--- Toggle di UI
-UtilityTab:Section({ Title = "Fast Hold", Icon = "zap" })
-UtilityTab:Toggle({
+local FastHoldSec = UtilityTab:AddSection("Fast Hold", false, "lucide:zap")
+FastHoldSec:AddToggle({
     Title = "Fast Hold",
-    Desc = "Semua ProximityPrompt langsung ke-trigger tanpa tahan tombol",
-    Value = false,
+    Default = false,
     Callback = function(v)
         setNoDelay(v)
         Notify("Fast Hold", v and "ON" or "OFF", 2)
@@ -668,21 +635,19 @@ local function applyAntiGhost(on)
     end)
 end
 
-UtilityTab:Section({ Title = "Anti-Ghost", Icon = "shield" })
-UtilityTab:Toggle({
+local AntiGhostSec = UtilityTab:AddSection("Anti-Ghost", false, "lucide:shield")
+AntiGhostSec:AddToggle({
     Title = "Anti-Ghost",
-    Desc = "Blok kill hantu + teleport menjauh + freeze touch/collide",
-    Value = false,
+    Default = false,
     Callback = function(v)
         antiGhostEnabled = v
         applyAntiGhost(v)
         Notify("Anti-Ghost", v and "ON" or "OFF", 2)
     end,
 })
-UtilityTab:Slider({
+AntiGhostSec:AddSlider({
     Title = "Anti-Ghost Range",
-    Step = 1,
-    Value = { Min = 5, Max = 50, Default = 15 },
+    Min = 5, Max = 50, Step = 1, Default = 15,
     Callback = function(v)
         antiGhostRange = v
     end,
@@ -755,21 +720,19 @@ local function ApplySpeed()
     end
 end
 
-UtilityTab:Section({ Title = "Speed Hack", Icon = "rabbit" })
-UtilityTab:Toggle({
+local SpeedSec = UtilityTab:AddSection("Speed Hack", false, "lucide:rabbit")
+SpeedSec:AddToggle({
     Title = "Speed Hack",
-    Desc = "WalkSpeed > 16, game lihat tetap 16 (anti-detect)",
-    Value = false,
+    Default = false,
     Callback = function(v)
         speedEnabled = v
         ApplySpeed()
         Notify("Speed", v and "Speed Hack: ON (anti-detect)" or "Speed Hack: OFF", 2)
     end,
 })
-UtilityTab:Slider({
+SpeedSec:AddSlider({
     Title = "WalkSpeed",
-    Step = 1,
-    Value = { Min = 16, Max = 200, Default = 16 },
+    Min = 16, Max = 200, Step = 1, Default = 16,
     Callback = function(v)
         speedValue = v
         if speedEnabled then setRealWalkSpeed(speedValue) end
@@ -806,11 +769,10 @@ local noclipConn = RunService.Stepped:Connect(function()
     end
 end)
 
-UtilityTab:Section({ Title = "No Clip", Icon = "ghost" })
-UtilityTab:Toggle({
+local NoclipSec = UtilityTab:AddSection("No Clip", false, "lucide:ghost")
+NoclipSec:AddToggle({
     Title = "No Clip",
-    Desc = "Tembus semua part / collider",
-    Value = false,
+    Default = false,
     Callback = function(v)
         noclipEnabled = v
         if not v then
@@ -823,9 +785,9 @@ UtilityTab:Toggle({
 -- ==========================================
 -- TAB: ESP
 -- ==========================================
-local EspTab = Window:Tab({ Title = "ESP", Icon = "eye" })
+local EspTab = Window:AddTab({ Name = "ESP", Icon = "lucide:eye" })
 
--- ---------- ESP Player ----------
+-- ---------- ESP Player (loop 0.5s) ----------
 local playerEspEnabled = false
 local playerEspData = {}
 local playerEspConnections = {}
@@ -977,9 +939,10 @@ local function StartPlayerESP()
         end
     end)
 
+    -- ESP PLAYER: loop 0.5s
     task.spawn(function()
         while playerEspEnabled do
-            task.wait(1)
+            task.wait(0.5)
             if not playerEspEnabled then break end
             pcall(refreshPlayerESP)
         end
@@ -994,17 +957,16 @@ local function StopPlayerESP()
     Notify("ESP Player", "OFF", 2)
 end
 
-EspTab:Section({ Title = "ESP Player", Icon = "user" })
-EspTab:Toggle({
+local EspPlayerSec = EspTab:AddSection("ESP Player", true, "lucide:user")
+EspPlayerSec:AddToggle({
     Title = "ESP Player",
-    Desc = "Highlight semua player + nama + jarak",
-    Value = false,
+    Default = false,
     Callback = function(v)
         if v then StartPlayerESP() else StopPlayerESP() end
     end,
 })
 
--- ---------- ESP Candy Cane ----------
+-- ---------- ESP Candy Cane (loop 0.5s) ----------
 local candyEspEnabled = false
 local candyEspHighlights = {}
 local candyEspConn = nil
@@ -1103,9 +1065,10 @@ local function StartCandyESP()
         end
     end)
 
+    -- ESP CANDY: loop 0.5s
     task.spawn(function()
         while candyEspEnabled do
-            task.wait(1)
+            task.wait(0.5)
             if not candyEspEnabled then break end
             pcall(scanCandyESP)
         end
@@ -1120,17 +1083,16 @@ local function StopCandyESP()
     Notify("ESP Candy Cane", "OFF", 2)
 end
 
-EspTab:Section({ Title = "ESP Candy Cane", Icon = "candy" })
-EspTab:Toggle({
+local EspCandySec = EspTab:AddSection("ESP Candy Cane", false, "lucide:candy")
+EspCandySec:AddToggle({
     Title = "ESP Candy Cane",
-    Desc = "Highlight semua CandyCane (workspace + nil instances)",
-    Value = false,
+    Default = false,
     Callback = function(v)
         if v then StartCandyESP() else StopCandyESP() end
     end,
 })
 
--- ---------- ESP Gingerbread ----------
+-- ---------- ESP Gingerbread (loop 0.5s) ----------
 local gingerEspEnabled = false
 local gingerEspHighlights = {}
 local gingerEspConn = nil
@@ -1242,9 +1204,10 @@ local function StartGingerESP()
         end
     end)
 
+    -- ESP GINGERBREAD: loop 0.5s
     task.spawn(function()
         while gingerEspEnabled do
-            task.wait(1)
+            task.wait(0.5)
             if not gingerEspEnabled then break end
             pcall(scanGingerESP)
         end
@@ -1259,11 +1222,10 @@ local function StopGingerESP()
     Notify("ESP Gingerbread", "OFF", 2)
 end
 
-EspTab:Section({ Title = "ESP Gingerbread", Icon = "cookie" })
-EspTab:Toggle({
+local EspGingerSec = EspTab:AddSection("ESP Gingerbread", false, "lucide:cookie")
+EspGingerSec:AddToggle({
     Title = "ESP Gingerbread",
-    Desc = "Highlight semua Gingerbread di Christmas.SantaQuest",
-    Value = false,
+    Default = false,
     Callback = function(v)
         if v then StartGingerESP() else StopGingerESP() end
     end,
@@ -1272,7 +1234,7 @@ EspTab:Toggle({
 -- ==========================================
 -- TAB: TELEPORT
 -- ==========================================
-local TeleportTab = Window:Tab({ Title = "Teleport", Icon = "map-pin" })
+local TeleportTab = Window:AddTab({ Name = "Teleport", Icon = "lucide:map-pin" })
 
 local function getSpawnPart()
     local sl = workspace:FindFirstChildOfClass("SpawnLocation")
@@ -1322,11 +1284,10 @@ local function teleportToPartSafe(part, label)
     return ok
 end
 
-TeleportTab:Section({ Title = "Teleport to Spawn", Icon = "map-pin" })
-TeleportTab:Button({
+local SpawnSec = TeleportTab:AddSection("Teleport to Spawn", true, "lucide:home")
+SpawnSec:AddButton({
     Title = "Instant Teleport ke Spawn",
-    Desc = "Teleport instan ke SpawnLocation (anti-detect)",
-    Icon = "move",
+    Icon = "lucide:move",
     Callback = function()
         local spawnPart = getSpawnPart()
         if not spawnPart then
@@ -1341,16 +1302,15 @@ TeleportTab:Button({
 local selectedTweenPlayer = getPlayerNames()[1] or ""
 local tweenPlayerDropdown = nil
 
-TeleportTab:Section({ Title = "Teleport to Player", Icon = "users" })
+local PlayerTpSec = TeleportTab:AddSection("Teleport to Player", false, "lucide:users")
 
 do
     local names = getPlayerNames()
     if #names == 0 then names = { "(No player)" } end
-    tweenPlayerDropdown = TeleportTab:Dropdown({
+    PlayerTpSec:AddDropdown({
         Title = "Pilih Player",
-        Values = names,
-        Value = selectedTweenPlayer ~= "" and selectedTweenPlayer or names[1],
-        Flag = "tweenPlayer",
+        Options = names,
+        Default = names[1],
         Callback = function(v)
             if type(v) == "table" then v = v[1] end
             selectedTweenPlayer = v
@@ -1359,21 +1319,15 @@ do
 end
 
 local function refreshTweenPlayerDropdown()
-    if not tweenPlayerDropdown then return end
-    local names = getPlayerNames()
-    if #names == 0 then names = { "(No player)" } end
-    pcall(function()
-        tweenPlayerDropdown:Refresh(names, true)
-    end)
-    if not table.find(names, selectedTweenPlayer) then
-        selectedTweenPlayer = names[1]
+    if not table.find(getPlayerNames(), selectedTweenPlayer) then
+        local names = getPlayerNames()
+        selectedTweenPlayer = names[1] or ""
     end
 end
 
-TeleportTab:Button({
+PlayerTpSec:AddButton({
     Title = "Instant Teleport ke Player",
-    Desc = "Teleport instan ke posisi player terpilih (anti-detect)",
-    Icon = "move",
+    Icon = "lucide:move",
     Callback = function()
         local targetPlayer = getPlayerByName(selectedTweenPlayer)
         if not targetPlayer then
@@ -1389,10 +1343,9 @@ TeleportTab:Button({
     end,
 })
 
-TeleportTab:Button({
+PlayerTpSec:AddButton({
     Title = "Refresh Player List",
-    Desc = "Update daftar player di dropdown",
-    Icon = "refresh-cw",
+    Icon = "lucide:refresh-cw",
     Callback = function()
         refreshTweenPlayerDropdown()
         Notify("Teleport Player", "Player list di-refresh!", 2)
@@ -1420,13 +1373,12 @@ local MAP_LOCATIONS = {
     { name = "Ruang Duka",        pos = Vector3.new(56.35, 17.75, -44.3) },
 }
 
-TeleportTab:Section({ Title = "Instant Teleport Lokasi", Icon = "map" })
+local LocSec = TeleportTab:AddSection("Instant Teleport Lokasi", false, "lucide:map")
 
 for _, loc in ipairs(MAP_LOCATIONS) do
-    TeleportTab:Button({
+    LocSec:AddButton({
         Title = loc.name,
-        Desc = "Instant teleport ke " .. loc.name,
-        Icon = "map-pin",
+        Icon = "lucide:map-pin",
         Callback = function()
             if teleportActive then
                 Notify("Lokasi", "Teleport sedang berjalan!", 2)
@@ -1464,12 +1416,11 @@ local function getPenerimaModel()
     return nil
 end
 
-TeleportTab:Section({ Title = "Teleport Event (Santa Quest)", Icon = "gift" })
+local EventSec = TeleportTab:AddSection("Teleport Event (Santa Quest)", false, "lucide:gift")
 
-TeleportTab:Button({
+EventSec:AddButton({
     Title = "Instant Teleport ke Santa",
-    Desc = "Teleport instan ke workspace.Christmas.SantaQuest.Santa",
-    Icon = "gift",
+    Icon = "lucide:gift",
     Callback = function()
         local santa = getSantaModel()
         if not santa then
@@ -1480,10 +1431,9 @@ TeleportTab:Button({
     end,
 })
 
-TeleportTab:Button({
+EventSec:AddButton({
     Title = "Instant Teleport ke Penerima",
-    Desc = "Teleport instan ke Penerima_* (nomor auto-detect)",
-    Icon = "package",
+    Icon = "lucide:package",
     Callback = function()
         local penerima = getPenerimaModel()
         if not penerima then
@@ -1494,10 +1444,9 @@ TeleportTab:Button({
     end,
 })
 
-TeleportTab:Button({
+EventSec:AddButton({
     Title = "Refresh Penerima (auto-detect ulang)",
-    Desc = "Scan ulang Penerima_* kalau nomor berubah",
-    Icon = "refresh-cw",
+    Icon = "lucide:refresh-cw",
     Callback = function()
         local p = getPenerimaModel()
         if p then
@@ -1564,12 +1513,11 @@ local function getNearestCandyCane()
     return best
 end
 
-TeleportTab:Section({ Title = "Instant Teleport Event", Icon = "sparkles" })
+local EventTpSec = TeleportTab:AddSection("Instant Teleport Event", false, "lucide:sparkles")
 
-TeleportTab:Button({
+EventTpSec:AddButton({
     Title = "Instant Teleport ke Gingerbread",
-    Desc = "Instant teleport ke Gingerbread terdekat",
-    Icon = "cookie",
+    Icon = "lucide:cookie",
     Callback = function()
         local part = getNearestGingerbread()
         if part then
@@ -1580,10 +1528,9 @@ TeleportTab:Button({
     end,
 })
 
-TeleportTab:Button({
+EventTpSec:AddButton({
     Title = "Instant Teleport ke Candy Cane",
-    Desc = "Instant teleport ke Candy Cane terdekat",
-    Icon = "candy",
+    Icon = "lucide:candy",
     Callback = function()
         local part = getNearestCandyCane()
         if part then
@@ -1627,7 +1574,7 @@ local function UnloadScript()
     BlockedRemotes = {}
     uninstallRemoteBlocker()
 
-    pcall(function() Window:Destroy() end)
+    pcall(function() Library:Cleanup() end)
 
     _G.MORGUE_SHIFT_Unload = nil
     _G.MORGUE_SHIFT_Unloaded = nil
@@ -1636,7 +1583,8 @@ end
 _G.MORGUE_SHIFT_Unload = UnloadScript
 
 -- ==========================================
--- START
+-- WAJIB: INIT
 -- ==========================================
-InfoTab:Select()
-Notify("Cookies", "Morgue Shift v" .. VERSION .., 5)
+Library:Init()
+
+Notify("Cookies", "Morgue Shift v" .. VERSION, 5)
