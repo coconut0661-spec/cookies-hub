@@ -2213,7 +2213,7 @@ function Library:_createConfigTab(window)
         end,
     })
 
-    -- Semua pengelolaan config ada di satu section: pilih file, load, simpan, buat, hapus, reset, dan JSON eksternal.
+    -- Config Management: aktif, pilih file, nama file, lalu aksi save / hapus / load.
     local section = tab:AddSection("Config Management", true)
     local selectedName = Config.GetProfile()
     local activeLabel = section:AddParagraph({
@@ -2222,26 +2222,9 @@ function Library:_createConfigTab(window)
     })
     local fileDropdown
     local refresh
-    -- Nama file baru + tombol buat file ditaruh di atas pilihan file.
-    local newName = section:AddInput({
-        Title = "Nama File Baru",
-        NoSave = true,
-        Placeholder = "contoh: farm-aman",
-    })
-    section:AddButton({
-        Title = "Buat File dari Setting Sekarang",
-        Callback = function()
-            local ok, result = Config.CreateFile(newName:GetValue())
-            if ok then
-                refresh(result)
-                self:MakeNotify({ Title = "Config", Description = "File '" .. result .. "' dibuat. Pilih lalu Load untuk memakainya.", Color = colors.success, Delay = 3 })
-            else
-                self:MakeNotify({ Title = "Config", Description = tostring(result), Color = colors.danger, Delay = 3 })
-            end
-        end,
-    })
+    -- Memilih file di dropdown TIDAK langsung mengubah setting. Setting dipakai setelah tombol Load ditekan.
     fileDropdown = section:AddDropdown({
-        Title = "Pilih File Config",
+        Title = "Pilih File",
         NoSave = true,
         Options = Config.ListProfiles(),
         Default = selectedName,
@@ -2249,7 +2232,11 @@ function Library:_createConfigTab(window)
             selectedName = name
         end,
     })
-    -- Memilih file di dropdown TIDAK langsung mengubah setting. Setting dipakai setelah tombol Load ditekan.
+    local newName = section:AddInput({
+        Title = "Nama File",
+        NoSave = true,
+        Placeholder = "kosongkan = pakai file terpilih",
+    })
     refresh = function(selectName)
         if selectName then selectedName = selectName end
         fileDropdown:SetOptions(Config.ListProfiles())
@@ -2257,8 +2244,33 @@ function Library:_createConfigTab(window)
         activeLabel:SetContent("Aktif: " .. Config.GetProfile())
     end
 
+    -- Save: kalau Nama File diisi, simpan ke file dengan nama itu (dibuat kalau belum ada).
+    -- Kalau kosong, simpan ulang ke file yang sedang dipilih.
+    addConfirmButton(section, "Save Config", colors.primary, function()
+        local typed = newName:GetValue()
+        local target = (typed and typed ~= "") and typed or selectedName
+        local ok, err = Config.SaveTo(target)
+        if ok then
+            newName:SetValue("")
+            refresh(target)
+            self:MakeNotify({ Title = "Config", Description = "Disimpan ke '" .. target .. "'", Color = colors.success, Delay = 2 })
+        else
+            self:MakeNotify({ Title = "Config", Description = tostring(err or "Gagal menyimpan."), Color = colors.danger, Delay = 3 })
+        end
+    end)
+
+    addConfirmButton(section, "Hapus Config", colors.danger, function()
+        local name = selectedName
+        local wasActive = name == Config.GetProfile()
+        local before = snapshotConfig()
+        Config.DeleteFile(name)
+        if wasActive then applyChangedConfig(before) end
+        refresh(Config.GetProfile())
+        self:MakeNotify({ Title = "Config", Description = "File '" .. name .. "' dihapus.", Color = colors.danger, Delay = 2 })
+    end)
+
     section:AddButton({
-        Title = "Load File Ini",
+        Title = "Load Config",
         Callback = function()
             if selectedName == Config.GetProfile() then
                 self:MakeNotify({ Title = "Config", Description = "File ini sudah dipakai.", Delay = 2 })
@@ -2271,50 +2283,6 @@ function Library:_createConfigTab(window)
             self:MakeNotify({ Title = "Config", Description = "Sekarang memakai '" .. selectedName .. "'", Color = colors.success, Delay = 2 })
         end,
     })
-    section:AddButton({
-        Title = "Save Config Now",
-        Callback = function()
-            local ok = saveNow()
-            self:MakeNotify({
-                Title = "Config",
-                Description = ok and "Config berhasil disimpan!" or "Gagal menyimpan config.",
-                Color = ok and colors.success or colors.danger,
-                Delay = 2,
-            })
-        end,
-    })
-    addConfirmButton(section, "Simpan Ulang ke File Ini", colors.primary, function()
-        local ok, err = Config.SaveTo(selectedName)
-        if ok then
-            refresh()
-            self:MakeNotify({ Title = "Config", Description = "Disimpan ke '" .. selectedName .. "'", Color = colors.success, Delay = 2 })
-        else
-            self:MakeNotify({ Title = "Config", Description = tostring(err or "Gagal menyimpan."), Color = colors.danger, Delay = 3 })
-        end
-    end)
-
-    addConfirmButton(section, "Hapus File Ini", colors.danger, function()
-        local name = selectedName
-        local wasActive = name == Config.GetProfile()
-        local before = snapshotConfig()
-        Config.DeleteFile(name)
-        if wasActive then applyChangedConfig(before) end
-        refresh(Config.GetProfile())
-        self:MakeNotify({ Title = "Config", Description = "File '" .. name .. "' dihapus.", Color = colors.danger, Delay = 2 })
-    end)
-
-    addConfirmButton(section, "Reset to Default", colors.reset, function()
-        local before = snapshotConfig()
-        Config.Reset()
-        applyChangedConfig(before)
-        self:MakeNotify({ Title = "Config", Description = "Semua settingan direset ke default!", Color = colors.danger })
-    end)
-    section:AddParagraph({
-        Title = "⚠️ Perhatian",
-        Content = "Setelah melakukan Reset to Default, beberapa settingan seperti Toggle dan nilai Input akan langsung ter-update di UI.\n\n"
-            .. "Namun untuk settingan yang mempengaruhi karakter, kecepatan, atau fitur aktif lainnya — kamu perlu Rejoin / Respawn agar perubahan berlaku sepenuhnya.\n\n"
-            .. "File config disimpan otomatis setiap 2 detik jika Auto Save aktif. Pastikan Auto Save ON sebelum keluar game agar settinganmu tidak hilang.",
-    })
 
     -- JSON eksternal: tempel JSON untuk dimuat, atau export setting sekarang.
     local jsonBox = section:AddInput({
@@ -2323,7 +2291,7 @@ function Library:_createConfigTab(window)
         NoSave = true,
     })
     section:AddButton({
-        Title = "Load External JSON",
+        Title = "Load External",
         Callback = function()
             local ok, matched, changed = Config.ImportJson(jsonBox:GetValue())
             if ok then
