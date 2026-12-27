@@ -1153,7 +1153,7 @@ function Library:CreatePage(name, title, imageId, order)
         Parent = page, ZIndex = 5, Size = u2(1, 0, 1, 0),
         AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollingDirection = Enum.ScrollingDirection.Y,
     }, {
-        new("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
+        new("UIListLayout", { Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder }),
         new("UIPadding", { PaddingTop = UDim.new(0, 2), PaddingBottom = UDim.new(0, 2), PaddingRight = UDim.new(0, 4) }),
     })
     self.pages[name] = { frame = page, title = title, content = content, sections = {} }
