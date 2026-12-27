@@ -52,7 +52,6 @@ local Old; Old = hookfunction(getrenv().debug.info, newcclosure(function(...)
 end))
 
 setthreadidentity(7)
-
 -- ==========================================
 -- COOKIES HUB - MORGUE SHIFT
 -- ==========================================
@@ -479,6 +478,61 @@ task.spawn(function()
         end
     end
 end)
+
+-- ==========================================
+-- FAST HOLD (No Delay ProximityPrompt)
+-- ==========================================
+local noDelayOn = false
+local conn = nil
+local originalHold = setmetatable({}, { __mode = "k" }) -- simpan HoldDuration asli per prompt
+
+local function applyNoDelay(prompt)
+    if originalHold[prompt] == nil then
+        originalHold[prompt] = prompt.HoldDuration
+    end
+    pcall(function() prompt.HoldDuration = 0 end)
+end
+
+local function restorePrompt(prompt)
+    local orig = originalHold[prompt]
+    if orig ~= nil then
+        pcall(function() prompt.HoldDuration = orig end)
+    end
+end
+
+local function setNoDelay(enabled)
+    noDelayOn = enabled
+
+    if conn then
+        conn:Disconnect()
+        conn = nil
+    end
+
+    if enabled then
+        for _, d in ipairs(workspace:GetDescendants()) do
+            if d:IsA("ProximityPrompt") then applyNoDelay(d) end
+        end
+        conn = workspace.DescendantAdded:Connect(function(d)
+            if d:IsA("ProximityPrompt") then applyNoDelay(d) end
+        end)
+    else
+        for _, d in ipairs(workspace:GetDescendants()) do
+            if d:IsA("ProximityPrompt") then restorePrompt(d) end
+        end
+    end
+end
+
+-- Toggle di UI
+UtilityTab:Section({ Title = "Fast Hold", Icon = "zap" })
+UtilityTab:Toggle({
+    Title = "Fast Hold",
+    Desc = "Semua ProximityPrompt langsung ke-trigger tanpa tahan tombol",
+    Value = false,
+    Callback = function(v)
+        setNoDelay(v)
+        Notify("Fast Hold", v and "ON" or "OFF", 2)
+    end,
+})
 
 -- ---------- Anti-Ghost (cache 0.5s) ----------
 local antiGhostEnabled = false
@@ -1585,4 +1639,4 @@ _G.MORGUE_SHIFT_Unload = UnloadScript
 -- START
 -- ==========================================
 InfoTab:Select()
-Notify("Cookies", "Morgue Shift v" .. VERSION .. " loaded — Instant Teleport + Santa Teleport", 5)
+Notify("Cookies", "Morgue Shift v" .. VERSION .., 5)
