@@ -108,7 +108,7 @@ end
 local function safeCall(context, fn, ...)
     if not fn then return true end
     local ok, err = pcall(fn, ...)
-    if not ok then warn(("[XyGUI] %s error: %s"):format(context, tostring(err))) end
+    if not ok then warn(("[CookiesGUI] %s error: %s"):format(context, tostring(err))) end
     return ok
 end
 local function fireCallback(context, fn, ...)
@@ -784,7 +784,7 @@ function Library:CreateWindow(config)
         TextSize = FONT.title, TextColor3 = colors.primary,
     })
     new("ImageLabel", {
-        Parent = header, ZIndex = 6, Image = "rbxassetid://83380517901735", ImageColor3 = colors.primary,
+        Parent = header, ZIndex = 6, Image = "rbxassetid://88139781014507", ImageColor3 = colors.primary,
         Size = u2(0, 16, 0, 16), Position = u2(0, iconX, 0.5, -8),
     })
     new("Frame", {
@@ -1142,7 +1142,7 @@ function Library:_createSearchBar()
 end
 function Library:CreatePage(name, title, imageId, order)
     if self.pages[name] then
-        warn(("[XyGUI] Nama tab duplikat -> '%s'. Tab lama akan tertimpa; pakai nama tab yang unik."):format(tostring(name)))
+        warn(("[CookiesGUI] Nama tab duplikat -> '%s'. Tab lama akan tertimpa; pakai nama tab yang unik."):format(tostring(name)))
     end
     local page = new("Frame", {
         Parent = self._contentBg, ZIndex = 5, Visible = false, ClipsDescendants = true, BackgroundTransparency = 1,
@@ -1153,7 +1153,7 @@ function Library:CreatePage(name, title, imageId, order)
         Parent = page, ZIndex = 5, Size = u2(1, 0, 1, 0),
         AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollingDirection = Enum.ScrollingDirection.Y,
     }, {
-        new("UIListLayout", { Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder }),
+        new("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
         new("UIPadding", { PaddingTop = UDim.new(0, 2), PaddingBottom = UDim.new(0, 2), PaddingRight = UDim.new(0, 4) }),
     })
     self.pages[name] = { frame = page, title = title, content = content, sections = {} }
@@ -1226,7 +1226,11 @@ function Library:CreateCategory(parent, title, startOpen, onOpen, icon)
     local frame = new("Frame", {
         Parent = parent, ZIndex = 6, Size = u2(1, 0, 0, SECTION_H),
         BackgroundColor3 = colors.bg2, BackgroundTransparency = SECTION_T,
-    }, { corner(4), new("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder }) })
+    }, {
+        corner(4),
+        new("UIStroke", { Color = colors.primary, Transparency = 0.5, Thickness = 1 }),
+        new("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder }),
+    })
     local header = new("TextButton", {
         Parent = frame, ZIndex = 9, LayoutOrder = 1, Size = u2(1, 0, 0, SECTION_H),
         Text = "", AutoButtonColor = false, BackgroundTransparency = 1,
@@ -2235,7 +2239,7 @@ function Library:_createConfigTab(window)
     local newName = section:AddInput({
         Title = "Nama File",
         NoSave = true,
-        Placeholder = "cookiesmantap",
+        Placeholder = "kosongkan = pakai file terpilih",
     })
     refresh = function(selectName)
         if selectName then selectedName = selectName end
@@ -2898,7 +2902,7 @@ end
 function Library:Window(config)
     config = config or {}
     if config.Theme then self:SetTheme(config.Theme) end
-    self:CreateWindow({ Name = "XyGui", Title = config.Title or "Xy", Subtitle = config.Footer or "" })
+    self:CreateWindow({ Name = "CookiesGui", Title = config.Title or "Cookies", Subtitle = config.Footer or "" })
     self:AddConnection("buildPacer", RunService.RenderStepped:Connect(function() frameId = frameId + 1 end))
     buildFrame, buildStart = frameId, os.clock()
     if config.ConfigId ~= nil then Config.SetConfigId(config.ConfigId) end
@@ -2910,7 +2914,7 @@ function Library:Window(config)
     lib._initWatchdog = task.delay(6, function()
         lib._initWatchdog = nil
         if not lib._initialized then
-            warn("[XyGUI] Library:Init() belum dipanggil. Tambahkan 'Library:Init()' di baris paling bawah script supaya fitur yang ON dari config benar-benar berjalan.")
+            warn("[CookiesGUI] Library:Init() belum dipanggil. Tambahkan 'Library:Init()' di baris paling bawah script supaya fitur yang ON dari config benar-benar berjalan.")
         end
     end)
     function Window:AddTab(tabConfig)
