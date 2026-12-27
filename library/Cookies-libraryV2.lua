@@ -2282,4 +2282,12 @@ function Library:Window(config)
                 local section = directSection()
                 return section[name](section, cfg)
             end
-    
+        end
+        if self._tabOrder == 1 then lib:SetFirstPage(tabName) end
+        table.insert(self._tabs, Tab)
+        paceBuild()
+        return Tab
+    end
+    return Window
+end
+return Library
