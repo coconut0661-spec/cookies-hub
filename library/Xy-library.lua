@@ -46,6 +46,8 @@ for class, props in pairs(DEFAULTS) do
 end
 -- Setiap elemen yang memakai warna dari `colors` dicatat di sini, supaya bisa diwarnai ulang saat ganti tema.
 local themed = {}
+-- Fungsi yang dipanggil tiap tick tema Rainbow untuk mewarnai elemen yang warnanya berubah saat state berubah (mis. toggle ON).
+local accentRefreshers = {}
 local function colorKeyOf(value)
     for key, c in pairs(colors) do
         if c == value then return key end
@@ -213,9 +215,9 @@ local function resolveConfigId()
     if not id or id == 0 then id = game.PlaceId end
     return tostring(id)
 end
--- Profile aktif. nil = profile "default" (memakai nama file asli, jadi config lama tetap terbaca).
+-- Config yang sedang dipakai. nil = file default (memakai nama file asli, jadi config lama tetap terbaca).
 local activeProfile = nil
-local PROFILE_PREFIX = "profile_"
+local PROFILE_PREFIX = "config_"
 local function idPart()
     return (resolveConfigId():gsub("[^%w_%-]", "_"))
 end
@@ -266,7 +268,7 @@ local function safeProfileName(name)
     return (tostring(name or ""):gsub("[^%w_%-]", "_")):sub(1, 32)
 end
 local function profileMetaFile()
-    return ("%s/profiles_%s.json"):format(CONFIG_FOLDER, idPart())
+    return ("%s/active_%s.json"):format(CONFIG_FOLDER, idPart())
 end
 local function readProfileMeta()
     local data = readJson(profileMetaFile())
@@ -346,6 +348,66 @@ function Config.DeleteProfile(name)
         local path = ("%s/%s%s__%s.json"):format(CONFIG_FOLDER, PROFILE_PREFIX, idPart(), target)
         if isfile(path) then delfile(path) end
     end)
+    return true
+end
+-- Simpan setting yang sedang aktif ke file config tertentu. Tidak mengubah config yang sedang dipakai,
+-- kecuali kalau nama yang dipilih memang config aktif.
+function Config.SaveTo(name)
+    local target = safeProfileName(name)
+    if target == "" then
+        return false, "Nama config tidak valid."
+    end
+    local wanted = target ~= "default" and target or nil
+    if wanted == activeProfile then
+        return Config.Save()
+    end
+    return pcall(function()
+        if isfolder and makefolder and not isfolder(CONFIG_FOLDER) then makefolder(CONFIG_FOLDER) end
+        local path = wanted and ("%s/%s%s__%s.json"):format(CONFIG_FOLDER, PROFILE_PREFIX, idPart(), wanted)
+            or ("%s/config_%s.json"):format(CONFIG_FOLDER, idPart())
+        writefile(path, HttpService:JSONEncode(CurrentConfig))
+    end)
+end
+-- Buat file config baru dari setting sekarang. Nama yang sudah ada ditolak.
+function Config.CreateFile(name)
+    local target = safeProfileName(name)
+    if target == "" then
+        return false, "Nama file tidak valid."
+    end
+    for _, existing in ipairs(Config.ListProfiles()) do
+        if existing == target then
+            return false, "Nama '" .. target .. "' sudah ada."
+        end
+    end
+    local ok, err = Config.SaveTo(target)
+    if not ok then
+        return false, tostring(err)
+    end
+    return true, target
+end
+-- Hapus file config apa pun, termasuk default. Kalau yang dihapus sedang dipakai, pindah ke default.
+function Config.DeleteFile(name)
+    local target = nil
+    if name ~= nil and name ~= "default" then
+        target = safeProfileName(name)
+        if target == "" then
+            return false, "Nama file tidak valid."
+        end
+    end
+    local path = target and ("%s/%s%s__%s.json"):format(CONFIG_FOLDER, PROFILE_PREFIX, idPart(), target)
+        or ("%s/config_%s.json"):format(CONFIG_FOLDER, idPart())
+    local wasActive = target == activeProfile
+    pcall(function()
+        if isfile(path) then delfile(path) end
+    end)
+    if wasActive then
+        isDirty = false
+        cancelThread(saveThread)
+        saveThread = nil
+        activeProfile = nil
+        writeProfileMeta()
+        Config.Load()
+    end
     return true
 end
 
@@ -689,7 +751,7 @@ function Library:CreateWindow(config)
         BackgroundColor3 = colors.bg1, BackgroundTransparency = PANEL_T,
     }, { corner(7) })
     new("ImageLabel", {
-        Parent = win, ZIndex = 3, Name = "Background", Image = "rbxassetid://126211561293395",
+        Parent = win, ZIndex = 3, Name = "Background", Image = "rbxassetid://77830137050016",
         Size = u2(1, 0, 1, 0), BackgroundTransparency = 1, ImageTransparency = 0.5,
         ScaleType = Enum.ScaleType.Crop,
     }, { corner(7) })
@@ -722,7 +784,7 @@ function Library:CreateWindow(config)
         TextSize = FONT.title, TextColor3 = colors.primary,
     })
     new("ImageLabel", {
-        Parent = header, ZIndex = 6, Image = "rbxassetid://83380517901735", ImageColor3 = colors.primary,
+        Parent = header, ZIndex = 6, Image = "rbxassetid://88139781014507", ImageColor3 = colors.primary,
         Size = u2(0, 16, 0, 16), Position = u2(0, iconX, 0.5, -8),
     })
     new("Frame", {
@@ -871,7 +933,7 @@ function Library:CreateWindow(config)
         win.Visible = false
         icon = new("ImageButton", {
             Parent = gui, ZIndex = 50, Active = true, Size = u2(0, 40, 0, 40), Position = iconPos,
-            BackgroundColor3 = colors.bg2, Image = "rbxassetid://140592660695990", ScaleType = Enum.ScaleType.Fit,
+            BackgroundColor3 = colors.bg2, Image = "rbxassetid://88139781014507", ScaleType = Enum.ScaleType.Fit,
         }, { corner(6) })
         local iconStart, iconScreen
         trackDrag(icon, function()
@@ -1233,6 +1295,9 @@ function Library:_makeToggle(label, configPath, callback, disableSave, defaultVa
             Parent = frame, ZIndex = 8, Size = u2(0, 34, 0, 18), Position = u2(1, -34, 0.5, -9),
             BackgroundColor3 = colors.bg3,
         }, { corner() })
+        table.insert(accentRefreshers, function()
+            if track and on then track.BackgroundColor3 = colors.primary end
+        end)
         knob = new("Frame", {
             Parent = track, ZIndex = 9, Size = u2(0, 14, 0, 14), Position = u2(0, 2, 0.5, -7),
             BackgroundColor3 = colors.textDim,
@@ -2126,55 +2191,6 @@ function Library:_createConfigTab(window)
             self:SetTheme(name)
         end,
     })
-
-    -- Profile: beberapa set setting. Dropdown dan input di sini tidak disimpan (NoSave), karena pilihan profile disimpan sendiri.
-    local profileSection = tab:AddSection("Profiles", true)
-    local profileDropdown = profileSection:AddDropdown({
-        Title = "Active Profile",
-        NoSave = true,
-        Options = Config.ListProfiles(),
-        Default = Config.GetProfile(),
-        Callback = function(name)
-            if name == Config.GetProfile() then return end
-            local before = snapshotConfig()
-            Config.SwitchProfile(name)
-            applyChangedConfig(before)
-            self:MakeNotify({ Title = "Profile", Description = "Pindah ke profile '" .. name .. "'", Delay = 2 })
-        end,
-    })
-    local function refreshProfiles(selectName)
-        profileDropdown:SetOptions(Config.ListProfiles())
-        profileDropdown:SetValue(selectName or Config.GetProfile())
-    end
-    local newProfileName = profileSection:AddInput({
-        Title = "New Profile Name",
-        NoSave = true,
-        Placeholder = "contoh: farm-aman",
-    })
-    profileSection:AddButton({
-        Title = "Create Profile",
-        Callback = function()
-            local ok, err = Config.CreateProfile(newProfileName:GetValue())
-            if ok then
-                refreshProfiles(Config.GetProfile())
-                self:MakeNotify({ Title = "Profile", Description = "Profile dibuat dan dipakai.", Color = colors.success, Delay = 2 })
-            else
-                self:MakeNotify({ Title = "Profile", Description = tostring(err or "Gagal membuat profile."), Color = colors.danger, Delay = 3 })
-            end
-        end,
-    })
-    addConfirmButton(profileSection, "Delete Active Profile", colors.danger, function()
-        local name = Config.GetProfile()
-        if name == "default" then
-            self:MakeNotify({ Title = "Profile", Description = "Profile default tidak bisa dihapus.", Color = colors.danger, Delay = 2 })
-            return
-        end
-        local before = snapshotConfig()
-        Config.DeleteProfile(name)
-        applyChangedConfig(before)
-        refreshProfiles("default")
-        self:MakeNotify({ Title = "Profile", Description = "Profile '" .. name .. "' dihapus.", Color = colors.danger, Delay = 2 })
-    end)
     tab:AddSection("Auto Save"):AddToggle({
         Title = "Auto Save Config",
         Default = true,
@@ -2185,7 +2201,45 @@ function Library:_createConfigTab(window)
             self:MakeNotify({ Title = "Auto Save", Description = on and "Auto Save diaktifkan" or "Auto Save dinonaktifkan", Delay = 2 })
         end,
     })
-    local section = tab:AddSection("Config Management")
+
+    -- Semua pengelolaan config ada di satu section: pilih file, load, simpan, buat, hapus, reset, dan JSON eksternal.
+    local section = tab:AddSection("Config Management", true)
+    local selectedName = Config.GetProfile()
+    local activeLabel = section:AddParagraph({
+        Title = "Config Aktif",
+        Content = "Aktif: " .. Config.GetProfile(),
+    })
+    local fileDropdown = section:AddDropdown({
+        Title = "Pilih File Config",
+        NoSave = true,
+        Options = Config.ListProfiles(),
+        Default = selectedName,
+        Callback = function(name)
+            selectedName = name
+        end,
+    })
+    -- Memilih file di dropdown TIDAK langsung mengubah setting. Setting dipakai setelah tombol Load ditekan.
+    local function refresh(selectName)
+        if selectName then selectedName = selectName end
+        fileDropdown:SetOptions(Config.ListProfiles())
+        fileDropdown:SetValue(selectedName)
+        activeLabel:SetContent("Aktif: " .. Config.GetProfile())
+    end
+
+    section:AddButton({
+        Title = "Load File Ini",
+        Callback = function()
+            if selectedName == Config.GetProfile() then
+                self:MakeNotify({ Title = "Config", Description = "File ini sudah dipakai.", Delay = 2 })
+                return
+            end
+            local before = snapshotConfig()
+            Config.SwitchProfile(selectedName)
+            applyChangedConfig(before)
+            refresh()
+            self:MakeNotify({ Title = "Config", Description = "Sekarang memakai '" .. selectedName .. "'", Color = colors.success, Delay = 2 })
+        end,
+    })
     section:AddButton({
         Title = "Save Config Now",
         Callback = function()
@@ -2198,6 +2252,43 @@ function Library:_createConfigTab(window)
             })
         end,
     })
+    addConfirmButton(section, "Simpan Ulang ke File Ini", colors.primary, function()
+        local ok, err = Config.SaveTo(selectedName)
+        if ok then
+            refresh()
+            self:MakeNotify({ Title = "Config", Description = "Disimpan ke '" .. selectedName .. "'", Color = colors.success, Delay = 2 })
+        else
+            self:MakeNotify({ Title = "Config", Description = tostring(err or "Gagal menyimpan."), Color = colors.danger, Delay = 3 })
+        end
+    end)
+
+    local newName = section:AddInput({
+        Title = "Nama File Baru",
+        NoSave = true,
+        Placeholder = "contoh: farm-aman",
+    })
+    section:AddButton({
+        Title = "Buat File dari Setting Sekarang",
+        Callback = function()
+            local ok, result = Config.CreateFile(newName:GetValue())
+            if ok then
+                refresh(result)
+                self:MakeNotify({ Title = "Config", Description = "File '" .. result .. "' dibuat. Pilih lalu Load untuk memakainya.", Color = colors.success, Delay = 3 })
+            else
+                self:MakeNotify({ Title = "Config", Description = tostring(result), Color = colors.danger, Delay = 3 })
+            end
+        end,
+    })
+    addConfirmButton(section, "Hapus File Ini", colors.danger, function()
+        local name = selectedName
+        local wasActive = name == Config.GetProfile()
+        local before = snapshotConfig()
+        Config.DeleteFile(name)
+        if wasActive then applyChangedConfig(before) end
+        refresh(Config.GetProfile())
+        self:MakeNotify({ Title = "Config", Description = "File '" .. name .. "' dihapus.", Color = colors.danger, Delay = 2 })
+    end)
+
     addConfirmButton(section, "Reset to Default", colors.reset, function()
         local before = snapshotConfig()
         Config.Reset()
@@ -2208,20 +2299,16 @@ function Library:_createConfigTab(window)
         Title = "⚠️ Perhatian",
         Content = "Setelah melakukan Reset to Default, beberapa settingan seperti Toggle dan nilai Input akan langsung ter-update di UI.\n\n"
             .. "Namun untuk settingan yang mempengaruhi karakter, kecepatan, atau fitur aktif lainnya — kamu perlu Rejoin / Respawn agar perubahan berlaku sepenuhnya.\n\n"
-            .. "File config disimpan otomatis setiap 2 detik jika Auto Save aktif. Pastikan Auto Save ON sebelum keluar game agar settinganmu tidak hilang.\n\n"
-            .. "Setiap game punya file config sendiri. Game ini: " .. Config.GetFileName(),
+            .. "File config disimpan otomatis setiap 2 detik jika Auto Save aktif. Pastikan Auto Save ON sebelum keluar game agar settinganmu tidak hilang.",
     })
-    addConfirmButton(section, "Delete Config File", rgb(200, 30, 30), function()
-        Config.Delete()
-        self:MakeNotify({ Title = "Config", Description = "File config telah dihapus.", Color = colors.danger, Delay = 2 })
-    end)
-    local external = tab:AddSection("Load From External")
-    local jsonBox = external:AddInput({
+
+    -- JSON eksternal: tempel JSON untuk dimuat, atau export setting sekarang.
+    local jsonBox = section:AddInput({
         Title = "External Config JSON",
         Placeholder = "Paste JSON config here",
         NoSave = true,
     })
-    external:AddButton({
+    section:AddButton({
         Title = "Load External JSON",
         Callback = function()
             local ok, matched, changed = Config.ImportJson(jsonBox:GetValue())
@@ -2236,7 +2323,7 @@ function Library:_createConfigTab(window)
             end
         end,
     })
-    external:AddButton({
+    section:AddButton({
         Title = "Export Config",
         Callback = function()
             local json = Config.ExportJson()
@@ -2778,16 +2865,52 @@ local THEMES = {
         border = rgb(34, 95, 78), reset = rgb(40, 170, 120),
     },
 }
-Library.ThemeNames = { "Xy Night", "Purple", "Ocean", "Emerald" }
+Library.ThemeNames = { "Xy Night", "Purple", "Ocean", "Emerald", "Rainbow" }
+-- Rainbow: warna aksen (primary) berputar terus. Latar dan teks memakai "Xy Night".
+local rainbowThread = nil
+local function stopRainbow()
+    if rainbowThread then
+        task.cancel(rainbowThread)
+        rainbowThread = nil
+    end
+end
 function Library:SetTheme(name)
-    local theme = THEMES[name]
+    local isRainbow = name == "Rainbow"
+    local theme = THEMES[isRainbow and "Xy Night" or name]
     if not theme then return false end
+    stopRainbow()
     -- `colors` is an upvalue used everywhere, so updating it in place affects new elements too.
     for key, value in pairs(theme) do colors[key] = value end
     for _, entry in ipairs(themed) do
         entry.inst[entry.prop] = colors[entry.key]
     end
     self._themeName = name
+    if isRainbow then
+        rainbowThread = task.spawn(function()
+            local hue = 0
+            while true do
+                hue = (hue + 0.01) % 1
+                local accent = Color3.fromHSV(hue, 0.75, 1)
+                colors.primary = accent
+                -- pcall per elemen: satu elemen yang gagal tidak menghentikan animasi untuk yang lain.
+                for _, entry in ipairs(themed) do
+                    if entry.key == "primary" then
+                        pcall(function() entry.inst[entry.prop] = accent end)
+                    end
+                end
+                for _, refresh in ipairs(accentRefreshers) do
+                    pcall(refresh)
+                end
+                for _, nav in pairs(self._navButtons or {}) do
+                    nav.indicator.BackgroundColor3 = accent
+                    if nav.indicator.Visible then
+                        nav.icon.ImageColor3 = accent
+                    end
+                end
+                task.wait(0.1)
+            end
+        end)
+    end
     return true
 end
 function Library:Window(config)
