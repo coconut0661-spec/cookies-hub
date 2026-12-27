@@ -1740,7 +1740,9 @@ function Library:_makeSlider(label, configPath, minV, maxV, step, defaultValue, 
         local pct = (current - lo) / (hi - lo)
         fill.Size = u2(pct, 0, 1, 0)
         knob.Position = u2(pct, 0, 0.5, 0)
-        valueLabel.Text = tostring(current)
+        if valueLabel and not valueLabel:IsFocused() then
+            valueLabel.Text = tostring(current)
+        end
     end
     apply(Config.Get(path, fallback))
     local function commit(value)
@@ -1758,10 +1760,19 @@ function Library:_makeSlider(label, configPath, minV, maxV, step, defaultValue, 
     local function build(parent, order)
         local frame = new("Frame", { ZIndex = 7, LayoutOrder = order or 0, Size = u2(1, 0, 0, 40), BackgroundTransparency = 1 })
         new("TextLabel", { Parent = frame, ZIndex = 8, Text = label, Size = u2(1, -60, 0, 18) })
-        valueLabel = new("TextLabel", {
+        valueLabel = new("TextBox", {
             Parent = frame, ZIndex = 8, Text = "", Size = u2(0, 60, 0, 18), Position = u2(1, -60, 0, 0),
-            TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = colors.textDim,
+            BackgroundTransparency = 1, ClearTextOnFocus = false, TextXAlignment = Enum.TextXAlignment.Right,
+            TextColor3 = colors.textDim, TextSize = FONT.normal,
         })
+        valueLabel.FocusLost:Connect(function()
+            local typed = tonumber(valueLabel.Text)
+            if typed then
+                commit(typed)
+            else
+                valueLabel.Text = tostring(current)
+            end
+        end)
         track = new("Frame", {
             Parent = frame, ZIndex = 8, Size = u2(1, -12, 0, 6), Position = u2(0, 6, 0, 26),
             BackgroundColor3 = colors.bg3,
@@ -2209,7 +2220,27 @@ function Library:_createConfigTab(window)
         Title = "Config Aktif",
         Content = "Aktif: " .. Config.GetProfile(),
     })
-    local fileDropdown = section:AddDropdown({
+    local fileDropdown
+    local refresh
+    -- Nama file baru + tombol buat file ditaruh di atas pilihan file.
+    local newName = section:AddInput({
+        Title = "Nama File Baru",
+        NoSave = true,
+        Placeholder = "contoh: farm-aman",
+    })
+    section:AddButton({
+        Title = "Buat File dari Setting Sekarang",
+        Callback = function()
+            local ok, result = Config.CreateFile(newName:GetValue())
+            if ok then
+                refresh(result)
+                self:MakeNotify({ Title = "Config", Description = "File '" .. result .. "' dibuat. Pilih lalu Load untuk memakainya.", Color = colors.success, Delay = 3 })
+            else
+                self:MakeNotify({ Title = "Config", Description = tostring(result), Color = colors.danger, Delay = 3 })
+            end
+        end,
+    })
+    fileDropdown = section:AddDropdown({
         Title = "Pilih File Config",
         NoSave = true,
         Options = Config.ListProfiles(),
@@ -2219,7 +2250,7 @@ function Library:_createConfigTab(window)
         end,
     })
     -- Memilih file di dropdown TIDAK langsung mengubah setting. Setting dipakai setelah tombol Load ditekan.
-    local function refresh(selectName)
+    refresh = function(selectName)
         if selectName then selectedName = selectName end
         fileDropdown:SetOptions(Config.ListProfiles())
         fileDropdown:SetValue(selectedName)
@@ -2262,23 +2293,6 @@ function Library:_createConfigTab(window)
         end
     end)
 
-    local newName = section:AddInput({
-        Title = "Nama File Baru",
-        NoSave = true,
-        Placeholder = "contoh: farm-aman",
-    })
-    section:AddButton({
-        Title = "Buat File dari Setting Sekarang",
-        Callback = function()
-            local ok, result = Config.CreateFile(newName:GetValue())
-            if ok then
-                refresh(result)
-                self:MakeNotify({ Title = "Config", Description = "File '" .. result .. "' dibuat. Pilih lalu Load untuk memakainya.", Color = colors.success, Delay = 3 })
-            else
-                self:MakeNotify({ Title = "Config", Description = tostring(result), Color = colors.danger, Delay = 3 })
-            end
-        end,
-    })
     addConfirmButton(section, "Hapus File Ini", colors.danger, function()
         local name = selectedName
         local wasActive = name == Config.GetProfile()
