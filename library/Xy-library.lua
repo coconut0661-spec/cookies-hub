@@ -784,7 +784,7 @@ function Library:CreateWindow(config)
         TextSize = FONT.title, TextColor3 = colors.primary,
     })
     new("ImageLabel", {
-        Parent = header, ZIndex = 6, Image = "rbxassetid://88139781014507", ImageColor3 = colors.primary,
+        Parent = header, ZIndex = 6, Image = "rbxassetid://71938114737914", ImageColor3 = colors.primary,
         Size = u2(0, 16, 0, 16), Position = u2(0, iconX, 0.5, -8),
     })
     new("Frame", {
