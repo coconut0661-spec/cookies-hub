@@ -108,7 +108,7 @@ end
 local function safeCall(context, fn, ...)
     if not fn then return true end
     local ok, err = pcall(fn, ...)
-    if not ok then warn(("[CookiesGUI] %s error: %s"):format(context, tostring(err))) end
+    if not ok then warn(("[XyGUI] %s error: %s"):format(context, tostring(err))) end
     return ok
 end
 local function fireCallback(context, fn, ...)
@@ -478,7 +478,7 @@ function Config.Delete()
         if isfile(configFile()) then delfile(configFile()) end
     end)
 end
-local function autoSaveOn() return _G.AutoSaveEnabled ~= false end
+local function autoSaveOn() return _G.XyAutoSaveEnabled ~= false end
 local function saveNow()
     cancelThread(saveThread)
     saveThread = nil
@@ -597,10 +597,10 @@ local function copyToClipboard(text)
         or (Clipboard and Clipboard.set) or (clipboard and clipboard.set)
     return clip ~= nil and pcall(clip, text)
 end
-_G.AutoSaveEnabled = true
-function _G.GetConfigValue(key, default) return Config.Get(key, default) end
+_G.XyAutoSaveEnabled = true
+function _G.XyGetConfigValue(key, default) return Config.Get(key, default) end
 local SAVEABLE = { ["nil"] = true, boolean = true, number = true, string = true, table = true }
-function _G.SaveConfigValue(key, value)
+function _G.XySaveConfigValue(key, value)
     if not SAVEABLE[type(value)] then
         warn(("[XyGUI] SaveConfigValue('%s'): tipe %s tidak bisa disimpan; ubah ke angka/string/tabel dulu."):format(tostring(key), typeof(value)))
         return
@@ -608,7 +608,7 @@ function _G.SaveConfigValue(key, value)
     Config.Set(key, value)
     markDirty()
 end
-function _G.GetFullConfig() return CurrentConfig end
+function _G.XyGetFullConfig() return CurrentConfig end
 function Library:Cleanup()
     if isDirty and autoSaveOn() then saveNow() end
     cancelThread(saveThread)
@@ -1142,7 +1142,7 @@ function Library:_createSearchBar()
 end
 function Library:CreatePage(name, title, imageId, order)
     if self.pages[name] then
-        warn(("[CookiesGUI] Nama tab duplikat -> '%s'. Tab lama akan tertimpa; pakai nama tab yang unik."):format(tostring(name)))
+        warn(("[XyGUI] Nama tab duplikat -> '%s'. Tab lama akan tertimpa; pakai nama tab yang unik."):format(tostring(name)))
     end
     local page = new("Frame", {
         Parent = self._contentBg, ZIndex = 5, Visible = false, ClipsDescendants = true, BackgroundTransparency = 1,
@@ -2211,7 +2211,7 @@ function Library:_createConfigTab(window)
         Default = true,
         NoSave = true,
         Callback = function(on)
-            _G.AutoSaveEnabled = on
+            _G.XyAutoSaveEnabled = on
             if on and isDirty then markDirty() end
             self:MakeNotify({ Title = "Auto Save", Description = on and "Auto Save diaktifkan" or "Auto Save dinonaktifkan", Delay = 2 })
         end,
@@ -2366,16 +2366,25 @@ local ICONS = {
 -- Icon: nama di ICONS, "lucide:nama" / nama Lucide (map diambil sekali saat dibutuhkan), atau rbxassetid:// langsung
 local LUCIDE_URL = "https://raw.githubusercontent.com/coconut0661-spec/cookies-hub/main/library/cookies-lucide.lua"
 local LUCIDE = nil
+local LUCIDE_RETRY_AT, LUCIDE_WARNED = 0, false
 local function resolveIcon(name)
     if type(name) ~= "string" or name == "" then return "" end
     if name:find("^rbxassetid://") then return name end
     local key = (name:gsub("^lucide:", ""):lower())
     if ICONS[key] then return ICONS[key] end
-    if not LUCIDE then
+    if not LUCIDE and os.clock() >= LUCIDE_RETRY_AT then
         local ok, map = pcall(function() return loadstring(game:HttpGet(LUCIDE_URL))() end)
-        LUCIDE = (ok and type(map) == "table") and map or {}
+        if ok and type(map) == "table" then
+            LUCIDE = map
+        else
+            LUCIDE_RETRY_AT = os.clock() + 30
+            if not LUCIDE_WARNED then
+                LUCIDE_WARNED = true
+                warn("[XyGUI] Gagal memuat icon Lucide dari " .. LUCIDE_URL .. ". Icon di luar daftar bawaan tidak akan tampil.")
+            end
+        end
     end
-    return LUCIDE[key] or ""
+    return (LUCIDE or {})[key] or ""
 end
 Library.resolveIcon = resolveIcon
 local function configPath(prefix, title)
@@ -2902,7 +2911,7 @@ end
 function Library:Window(config)
     config = config or {}
     if config.Theme then self:SetTheme(config.Theme) end
-    self:CreateWindow({ Name = "CookiesGui", Title = config.Title or "Cookies", Subtitle = config.Footer or "" })
+    self:CreateWindow({ Name = "XyGui", Title = config.Title or "Xy", Subtitle = config.Footer or "" })
     self:AddConnection("buildPacer", RunService.RenderStepped:Connect(function() frameId = frameId + 1 end))
     buildFrame, buildStart = frameId, os.clock()
     if config.ConfigId ~= nil then Config.SetConfigId(config.ConfigId) end
@@ -2914,7 +2923,7 @@ function Library:Window(config)
     lib._initWatchdog = task.delay(6, function()
         lib._initWatchdog = nil
         if not lib._initialized then
-            warn("[CookiesGUI] Library:Init() belum dipanggil. Tambahkan 'Library:Init()' di baris paling bawah script supaya fitur yang ON dari config benar-benar berjalan.")
+            warn("[XyGUI] Library:Init() belum dipanggil. Tambahkan 'Library:Init()' di baris paling bawah script supaya fitur yang ON dari config benar-benar berjalan.")
         end
     end)
     function Window:AddTab(tabConfig)
