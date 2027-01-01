@@ -759,6 +759,31 @@ function Library:_createParticles(win)
         end
     end))
 end
+function Library:_createWatermark(title)
+    if not self._gui then return end
+    local label = new("TextLabel", {
+        Parent = self._gui, Name = "XyWatermark", ZIndex = 50,
+        AnchorPoint = Vector2.new(1, 0), Position = u2(1, -10, 0, 10), Size = u2(0, 280, 0, 20),
+        BackgroundColor3 = colors.bg1, BackgroundTransparency = 0.35,
+        Font = MEDIUM, TextSize = 12, TextColor3 = colors.text,
+        TextXAlignment = Enum.TextXAlignment.Center, Text = "",
+    }, { corner(4) })
+    local netStats = game:GetService("Stats").Network
+    local frames, acc = 0, 0
+    self:AddConnection("watermark", game:GetService("RunService").RenderStepped:Connect(function(dt)
+        frames = frames + 1
+        acc = acc + dt
+        if acc >= 0.5 then
+            local fps = math.floor(frames / acc + 0.5)
+            frames, acc = 0, 0
+            local ok, ping = pcall(function()
+                return math.floor(netStats.ServerStatsItem["Data Ping"]:GetValue())
+            end)
+            label.Text = string.format("%s  |  FPS %d  |  Ping %s", title, fps, ok and (ping .. "ms") or "-")
+        end
+    end))
+end
+
 function Library:CreateWindow(config)
     config = config or {}
     local name = config.Name or "XyGUI"
@@ -776,11 +801,13 @@ function Library:CreateWindow(config)
     end)
     local screen = getScreenSize(gui)
     local minSize = v2(math.min(MIN_SIZE.X, screen.X - 20), math.min(MIN_SIZE.Y, screen.Y - 20))
-    local startW = math.min(WINDOW_SIZE.X, screen.X - 20)
-    local startH = math.min(WINDOW_SIZE.Y, screen.Y - 20)
+    local uiScaleValue = math.min(1, (screen.X - 16) / WINDOW_SIZE.X, (screen.Y - 16) / WINDOW_SIZE.Y)
+    uiScaleValue = math.max(0.5, uiScaleValue)
+    local startW = WINDOW_SIZE.X
+    local startH = WINDOW_SIZE.Y
     local win = new("Frame", {
         Parent = gui, ZIndex = 3,
-        Size = u2(0, startW, 0, startH), Position = u2(0.5, -startW / 2, 0.5, -startH / 2),
+        Size = u2(0, startW, 0, startH), Position = u2(0.5, -startW * uiScaleValue / 2, 0.5, -startH * uiScaleValue / 2),
         BackgroundColor3 = colors.bg1, BackgroundTransparency = PANEL_T,
     }, { corner(7) })
     new("ImageLabel", {
@@ -789,6 +816,7 @@ function Library:CreateWindow(config)
         ScaleType = Enum.ScaleType.Crop,
     }, { corner(7) })
     self._win = win
+    self._uiScale = new("UIScale", { Parent = win, Scale = uiScaleValue })
     self:_createParticles(win)
     self._sidebar = new("Frame", {
         Parent = win, ZIndex = 4, ClipsDescendants = true, BackgroundTransparency = 1,
@@ -1227,6 +1255,11 @@ function Library:_switchPage(name)
     local current = self.pages[name].frame
     current.Size = PAGE_SIZE
     current.Visible = true
+    local basePos = u2(0, 6, 0, TOPBAR_H + 6)
+    current.Position = u2(0, 18, 0, TOPBAR_H + 6)
+    game:GetService("TweenService"):Create(
+        current, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = basePos }
+    ):Play()
     for pageName, nav in pairs(self._navButtons) do
         local active = pageName == name
         nav.btn.BackgroundTransparency = active and SECTION_T or 1
@@ -1286,28 +1319,46 @@ function Library:CreateCategory(parent, title, startOpen, onOpen, icon)
     })
     local layout = new("UIListLayout", { Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder })
     local content = new("Frame", {
-        Parent = frame, ZIndex = 7, LayoutOrder = 2, BackgroundTransparency = 1,
+        Parent = frame, ZIndex = 7, LayoutOrder = 2, BackgroundTransparency = 1, ClipsDescendants = true,
         Size = u2(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
     }, {
-        new("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10), PaddingBottom = UDim.new(0, 6) }),
+        new("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10), PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6) }),
         layout,
     })
     local isOpen = startOpen == true
-    local function updateHeight()
-        local h = isOpen and (SECTION_H + layout.AbsoluteContentSize.Y + 6) or SECTION_H
-        frame.Size = u2(1, 0, 0, h)
+    local activeTween = nil
+    local function updateHeight(animate)
+        local h = isOpen and (SECTION_H + layout.AbsoluteContentSize.Y + 12) or SECTION_H
+        if activeTween then
+            activeTween:Cancel()
+            activeTween = nil
+        end
+        if animate then
+            frame.ClipsDescendants = true
+            activeTween = game:GetService("TweenService"):Create(
+                frame, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+                { Size = u2(1, 0, 0, h) })
+            activeTween.Completed:Connect(function(status)
+                if status == Enum.PlaybackState.Completed then
+                    frame.ClipsDescendants = false
+                end
+            end)
+            activeTween:Play()
+        else
+            frame.Size = u2(1, 0, 0, h)
+        end
     end
-    local function setOpen(state)
+    local function setOpen(state, animate)
         isOpen = state
         content.Visible = state
         arrow.Text = state and "▲" or "▼"
         if state and onOpen then safeCall("section open", onOpen) end
-        updateHeight()
+        updateHeight(animate)
         if state then self:_flushParagraphs() end
     end
     setOpen(isOpen)
     layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(updateHeight)
-    header.Activated:Connect(function() setOpen(not isOpen) end)
+    header.Activated:Connect(function() setOpen(not isOpen, true) end)
     return content, function()
         if not isOpen then setOpen(true) end
     end
@@ -3499,6 +3550,9 @@ function Library:Window(config)
     if config.Theme then self:SetTheme(config.Theme) end
     if config.Language then self:SetLanguage(config.Language) end
     self:CreateWindow({ Name = "XyGui", Title = config.Title or "Xy", Subtitle = config.Footer or "" })
+    if config.Watermark ~= false then
+        self:_createWatermark(plain(config.Title or "Xy"))
+    end
     self:AddConnection("buildPacer", RunService.RenderStepped:Connect(function() frameId = frameId + 1 end))
     buildFrame, buildStart = frameId, os.clock()
     if config.ConfigId ~= nil then Config.SetConfigId(config.ConfigId) end
