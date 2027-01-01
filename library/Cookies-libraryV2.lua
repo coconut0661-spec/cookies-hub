@@ -43,14 +43,62 @@ for class, props in pairs(DEFAULTS) do
         for k, v in pairs(TEXT_DEFAULTS) do props[k] = v end
     end
 end
+-- Setiap elemen yang memakai warna dari `colors` dicatat di sini, supaya bisa diwarnai ulang saat ganti tema.
+local themed = {}
+-- Fungsi yang dipanggil tiap tick tema Rainbow untuk mewarnai elemen yang warnanya berubah saat state berubah (mis. toggle ON).
+local accentRefreshers = {}
+local function colorKeyOf(value)
+    for key, c in pairs(colors) do
+        if c == value then return key end
+    end
+end
+-- ===== Bahasa (EN / ID) =====
+-- Teks bisa dikasih sebagai tabel { EN = "...", ID = "..." } atau function yang mengembalikan itu.
+local LANG = "EN"
+local i18nBound = setmetatable({}, { __mode = "k" }) -- instance -> { Text = spec, ... }
+local i18nRefresh = {}                               -- fungsi yang dipanggil saat bahasa ganti
+local function L(spec)
+    if type(spec) == "function" then spec = spec() end
+    if type(spec) ~= "table" then return spec end
+    return spec[LANG] or spec.EN or spec[1] or ""
+end
+local function plain(spec)
+    if type(spec) == "function" then spec = spec() end
+    if type(spec) == "table" then return spec.EN or spec[1] or "" end
+    return spec
+end
+local function bindText(inst, prop, spec)
+    if type(spec) == "table" or type(spec) == "function" then
+        i18nBound[inst] = i18nBound[inst] or {}
+        i18nBound[inst][prop] = spec
+    end
+    inst[prop] = L(spec)
+end
+local function searchKey(spec)
+    local extra = type(spec) == "table" and (" " .. tostring(spec.ID or "")) or ""
+    return (tostring(plain(spec) or "") .. extra):lower()
+end
+
 local function new(class, props, children)
     local inst = Instance.new(class)
     for k, v in pairs(DEFAULTS[class] or {}) do inst[k] = v end
     for k, v in pairs(props) do
-        if k ~= "Parent" then inst[k] = v end
+        if k ~= "Parent" then
+            if (k == "Text" or k == "PlaceholderText") and (type(v) == "table" or type(v) == "function") then
+                bindText(inst, k, v)
+            else
+                inst[k] = v
+            end
+        end
     end
     for _, child in ipairs(children or {}) do child.Parent = inst end
     inst.Parent = props.Parent
+    for k, v in pairs(props) do
+        if k ~= "Parent" and typeof(v) == "Color3" then
+            local key = colorKeyOf(v)
+            if key then table.insert(themed, { inst = inst, prop = k, key = key }) end
+        end
+    end
     return inst
 end
 local function corner(radius)
@@ -123,7 +171,7 @@ local function getScreenSize(gui)
     return size.X < 100 and v2(1920, 1080) or size
 end
 local function toKey(title)
-    return (tostring(title):gsub("[%s%.]+", "_"))
+    return (tostring(plain(title)):gsub("[%s%.]+", "_"))
 end
 local function textHeight(text, size, font, width)
     if text == "" then return 0 end
@@ -187,7 +235,7 @@ end
 local CONFIG_FOLDER = "CookiesGUI_Configs"
 local LEGACY_FILE   = CONFIG_FOLDER .. "/cookies_config.json"
 local LEGACY_BACKUP = CONFIG_FOLDER .. "/cookies_config.backup.json"
-local COMPONENT_PREFIXES = { "Toggles", "Dropdowns", "MultiDropdowns", "Inputs" }
+local COMPONENT_PREFIXES = { "Toggles", "Dropdowns", "MultiDropdowns", "Inputs", "Colors", "Keybinds" }
 local Config        = Library.ConfigSystem
 local CurrentConfig, DefaultConfig = {}, {}
 local CallbackRegistry = {}
@@ -697,6 +745,31 @@ function Library:_createParticles(win)
         end
     end))
 end
+function Library:_createWatermark(title)
+    if not self._gui then return end
+    local label = new("TextLabel", {
+        Parent = self._gui, Name = "CookiesWatermark", ZIndex = 50,
+        AnchorPoint = Vector2.new(1, 0), Position = u2(1, -10, 0, 10), Size = u2(0, 280, 0, 20),
+        BackgroundColor3 = colors.bg1, BackgroundTransparency = 0.35,
+        Font = MEDIUM, TextSize = 12, TextColor3 = colors.text,
+        TextXAlignment = Enum.TextXAlignment.Center, Text = "",
+    }, { corner(4) })
+    local netStats = game:GetService("Stats").Network
+    local frames, acc = 0, 0
+    self:AddConnection("watermark", game:GetService("RunService").RenderStepped:Connect(function(dt)
+        frames = frames + 1
+        acc = acc + dt
+        if acc >= 0.5 then
+            local fps = math.floor(frames / acc + 0.5)
+            frames, acc = 0, 0
+            local ok, ping = pcall(function()
+                return math.floor(netStats.ServerStatsItem["Data Ping"]:GetValue())
+            end)
+            label.Text = string.format("%s  |  FPS %d  |  Ping %s", title, fps, ok and (ping .. "ms") or "-")
+        end
+    end))
+end
+
 function Library:CreateWindow(config)
     config = config or {}
     local name = config.Name or "CookiesGUI"
@@ -714,11 +787,13 @@ function Library:CreateWindow(config)
     end)
     local screen = getScreenSize(gui)
     local minSize = v2(math.min(MIN_SIZE.X, screen.X - 20), math.min(MIN_SIZE.Y, screen.Y - 20))
-    local startW = math.min(WINDOW_SIZE.X, screen.X - 20)
-    local startH = math.min(WINDOW_SIZE.Y, screen.Y - 20)
+    local uiScaleValue = math.min(1, (screen.X - 16) / WINDOW_SIZE.X, (screen.Y - 16) / WINDOW_SIZE.Y)
+    uiScaleValue = math.max(0.5, uiScaleValue)
+    local startW = WINDOW_SIZE.X
+    local startH = WINDOW_SIZE.Y
     local win = new("Frame", {
         Parent = gui, ZIndex = 3,
-        Size = u2(0, startW, 0, startH), Position = u2(0.5, -startW / 2, 0.5, -startH / 2),
+        Size = u2(0, startW, 0, startH), Position = u2(0.5, -startW * uiScaleValue / 2, 0.5, -startH * uiScaleValue / 2),
         BackgroundColor3 = colors.bg1, BackgroundTransparency = PANEL_T,
     }, { corner(7) })
     new("ImageLabel", {
@@ -727,6 +802,7 @@ function Library:CreateWindow(config)
         ScaleType = Enum.ScaleType.Crop,
     }, { corner(7) })
     self._win = win
+    self._uiScale = new("UIScale", { Parent = win, Scale = uiScaleValue })
     self:_createParticles(win)
     self._sidebar = new("Frame", {
         Parent = win, ZIndex = 4, ClipsDescendants = true, BackgroundTransparency = 1,
@@ -806,7 +882,7 @@ function Library:CreateWindow(config)
     })
     discordBtn.MouseButton1Click:Connect(function()
         if copyToClipboard(discordLink) then
-            self:MakeNotify({ Title = "Discord", Description = "Invite link disalin ke clipboard!" })
+            self:MakeNotify({ Title = "Discord", Description = { EN = "Invite link copied to clipboard!", ID = "Link invite disalin ke clipboard!" } })
         else
             self:MakeNotify({ Title = "Discord", Description = discordLink, Delay = 6 })
         end
@@ -837,8 +913,18 @@ function Library:CreateWindow(config)
     }, { corner() })
     self._pageTitle = new("TextLabel", {
         Parent = topBar, ZIndex = 6, Text = "Dashboard", TextSize = FONT.header,
-        Size = u2(1, -16, 1, 0), Position = u2(0, 10, 0, 0),
+        Size = u2(1, -40, 1, 0), Position = u2(0, 10, 0, 0),
     })
+    -- Klik judul page untuk membuka/menutup isi page. Status tiap page diingat.
+    self._pageArrow = new("TextLabel", {
+        Parent = topBar, ZIndex = 6, Text = "▲", TextColor3 = colors.primary, TextSize = FONT.header,
+        TextXAlignment = Enum.TextXAlignment.Center, Size = u2(0, 18, 1, 0), Position = u2(1, -22, 0, 0),
+    })
+    local pageTitleToggle = new("TextButton", {
+        Parent = topBar, ZIndex = 7, Text = "", AutoButtonColor = false, BackgroundTransparency = 1,
+        Size = u2(1, 0, 1, 0),
+    })
+    pageTitleToggle.Activated:Connect(function() self:_togglePageCollapsed() end)
     new("Frame", {
         Parent = topBar, ZIndex = 5, Size = u2(1, -10, 0, 1), Position = u2(0, 5, 1, -1),
         BackgroundColor3 = colors.border, BackgroundTransparency = 0.7,
@@ -894,7 +980,7 @@ function Library:CreateWindow(config)
         win.Visible = false
         icon = new("ImageButton", {
             Parent = gui, ZIndex = 50, Active = true, Size = u2(0, 40, 0, 40), Position = iconPos,
-            BackgroundColor3 = colors.bg2, Image = "rbxassetid://74831327564496", ScaleType = Enum.ScaleType.Fit,
+            BackgroundColor3 = colors.bg2, Image = "rbxassetid://140592660695990", ScaleType = Enum.ScaleType.Fit,
         }, { corner(6) })
         local iconStart, iconScreen
         trackDrag(icon, function()
@@ -972,7 +1058,7 @@ function Library:_createSearchBar()
         Size = u2(0, 14, 0, 14), Position = u2(0, 6, 0.5, -7),
     })
     local searchBox = new("TextBox", {
-        Parent = container, ZIndex = 9, PlaceholderText = "Search feature...",
+        Parent = container, ZIndex = 9, PlaceholderText = { EN = "Search feature...", ID = "Cari fitur..." },
         Size = u2(1, -46, 1, 0), Position = u2(0, 26, 0, 0),
     })
     local clearBtn = new("TextButton", {
@@ -990,7 +1076,7 @@ function Library:_createSearchBar()
         ScrollBarImageColor3 = colors.border, ScrollBarImageTransparency = 0.2,
     })
     local emptyLabel = new("TextLabel", {
-        Parent = panel, ZIndex = 62, Visible = false, Text = "No features found", Font = MEDIUM,
+        Parent = panel, ZIndex = 62, Visible = false, Text = { EN = "No features found", ID = "Fitur tidak ditemukan" }, Font = MEDIUM,
         TextColor3 = colors.textDimmer, TextXAlignment = Enum.TextXAlignment.Center, Size = u2(1, 0, 1, 0),
     })
     local function goToFeature(entry)
@@ -1044,8 +1130,8 @@ function Library:_createSearchBar()
             if entry then
                 if row.entry ~= entry then
                     row.entry = entry
-                    row.name.Text = entry.name
-                    row.meta.Text = entry.sectionTitle ~= "" and (entry.pageName .. "  ›  " .. entry.sectionTitle) or entry.pageName
+                    row.name.Text = L(entry.name)
+                    row.meta.Text = L(entry.sectionTitle) ~= "" and (entry.pageName .. "  ›  " .. L(entry.sectionTitle)) or entry.pageName
                     setRowHover(row, false)
                 end
                 row.button.Position = u2(0, 0, 0, (index - 1) * ROW_STRIDE)
@@ -1133,7 +1219,7 @@ function Library:CreatePage(name, title, imageId, order)
             Size = u2(0, 15, 0, 15), Position = u2(0, 8, 0.5, -7),
         }),
         label = new("TextLabel", {
-            Parent = btn, ZIndex = 7, Text = name, TextSize = FONT.normal, TextColor3 = colors.textDim,
+            Parent = btn, ZIndex = 7, Text = title or name, TextSize = FONT.normal, TextColor3 = colors.textDim,
             Size = u2(1, -35, 1, 0), Position = u2(0, 28, 0, 0),
         }),
     }
@@ -1155,6 +1241,11 @@ function Library:_switchPage(name)
     local current = self.pages[name].frame
     current.Size = PAGE_SIZE
     current.Visible = true
+    local basePos = u2(0, 6, 0, TOPBAR_H + 6)
+    current.Position = u2(0, 18, 0, TOPBAR_H + 6)
+    game:GetService("TweenService"):Create(
+        current, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = basePos }
+    ):Play()
     for pageName, nav in pairs(self._navButtons) do
         local active = pageName == name
         nav.btn.BackgroundTransparency = active and SECTION_T or 1
@@ -1162,15 +1253,36 @@ function Library:_switchPage(name)
         nav.label.TextColor3 = active and colors.text or colors.textDim
         nav.indicator.Visible = active
     end
-    self._pageTitle.Text = self.pages[name].title or name
+    bindText(self._pageTitle, "Text", self.pages[name].title or name)
+    self:_applyPageCollapse()
     for _, onShown in ipairs(self.pages[name].sections) do safeCall("section build", onShown) end
     self:_flushParagraphs()
+end
+function Library:_applyPageCollapse()
+    local page = self.pages[self._currentPage]
+    if not page then return end
+    local collapsed = page.collapsed == true
+    page.content.Visible = not collapsed
+    if self._pageArrow then
+        self._pageArrow.Text = collapsed and "▼" or "▲"
+    end
+end
+function Library:_togglePageCollapsed()
+    local page = self.pages[self._currentPage]
+    if not page then return end
+    page.collapsed = not page.collapsed
+    self:_applyPageCollapse()
+    if not page.collapsed then self:_flushParagraphs() end
 end
 function Library:CreateCategory(parent, title, startOpen, onOpen, icon)
     local frame = new("Frame", {
         Parent = parent, ZIndex = 6, Size = u2(1, 0, 0, SECTION_H),
         BackgroundColor3 = colors.bg2, BackgroundTransparency = SECTION_T,
-    }, { corner(4), new("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder }) })
+    }, {
+        corner(4),
+        new("UIStroke", { Color = colors.primary, Transparency = 0.5, Thickness = 1 }),
+        new("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder }),
+    })
     local header = new("TextButton", {
         Parent = frame, ZIndex = 9, LayoutOrder = 1, Size = u2(1, 0, 0, SECTION_H),
         Text = "", AutoButtonColor = false, BackgroundTransparency = 1,
@@ -1193,28 +1305,46 @@ function Library:CreateCategory(parent, title, startOpen, onOpen, icon)
     })
     local layout = new("UIListLayout", { Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder })
     local content = new("Frame", {
-        Parent = frame, ZIndex = 7, LayoutOrder = 2, BackgroundTransparency = 1,
+        Parent = frame, ZIndex = 7, LayoutOrder = 2, BackgroundTransparency = 1, ClipsDescendants = true,
         Size = u2(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
     }, {
-        new("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10), PaddingBottom = UDim.new(0, 6) }),
+        new("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10), PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6) }),
         layout,
     })
     local isOpen = startOpen == true
-    local function updateHeight()
-        local h = isOpen and (SECTION_H + layout.AbsoluteContentSize.Y + 6) or SECTION_H
-        frame.Size = u2(1, 0, 0, h)
+    local activeTween = nil
+    local function updateHeight(animate)
+        local h = isOpen and (SECTION_H + layout.AbsoluteContentSize.Y + 12) or SECTION_H
+        if activeTween then
+            activeTween:Cancel()
+            activeTween = nil
+        end
+        if animate then
+            frame.ClipsDescendants = true
+            activeTween = game:GetService("TweenService"):Create(
+                frame, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+                { Size = u2(1, 0, 0, h) })
+            activeTween.Completed:Connect(function(status)
+                if status == Enum.PlaybackState.Completed then
+                    frame.ClipsDescendants = false
+                end
+            end)
+            activeTween:Play()
+        else
+            frame.Size = u2(1, 0, 0, h)
+        end
     end
-    local function setOpen(state)
+    local function setOpen(state, animate)
         isOpen = state
         content.Visible = state
         arrow.Text = state and "▲" or "▼"
         if state and onOpen then safeCall("section open", onOpen) end
-        updateHeight()
+        updateHeight(animate)
         if state then self:_flushParagraphs() end
     end
     setOpen(isOpen)
     layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(updateHeight)
-    header.Activated:Connect(function() setOpen(not isOpen) end)
+    header.Activated:Connect(function() setOpen(not isOpen, true) end)
     return content, function()
         if not isOpen then setOpen(true) end
     end
@@ -1239,6 +1369,9 @@ function Library:_makeToggle(label, configPath, callback, disableSave, defaultVa
             Parent = frame, ZIndex = 8, Size = u2(0, 34, 0, 18), Position = u2(1, -34, 0.5, -9),
             BackgroundColor3 = colors.bg3,
         }, { corner() })
+        table.insert(accentRefreshers, function()
+            if track and on then track.BackgroundColor3 = colors.primary end
+        end)
         knob = new("Frame", {
             Parent = track, ZIndex = 9, Size = u2(0, 14, 0, 14), Position = u2(0, 2, 0.5, -7),
             BackgroundColor3 = colors.textDim,
@@ -1638,7 +1771,7 @@ function Library:_makeInput(label, configPath, defaultValue, callback, placehold
         }, { corner(4) })
         textBox = new("TextBox", {
             Parent = box, ZIndex = 9, TextTruncate = Enum.TextTruncate.AtEnd, Text = text,
-            PlaceholderText = (placeholder and placeholder ~= "") and tostring(placeholder) or "Enter Value",
+            PlaceholderText = (placeholder and placeholder ~= "") and placeholder or "Enter Value",
             Size = u2(1, -16, 1, 0), Position = u2(0, 8, 0, 0),
         })
         textBox.FocusLost:Connect(function() commit(textBox.Text) end)
@@ -1835,7 +1968,7 @@ function Library:_makeParagraph(config)
     local frame
     local labels = {}
     local raw = { title = config.Title, content = config.Content }
-    local latest = { title = formatRichText(config.Title), content = formatRichText(config.Content) }
+    local latest = { title = formatRichText(L(config.Title)), content = formatRichText(L(config.Content)) }
     local shown = { title = "", content = "" }
     local function apply(key)
         local lbl, text, old = labels[key], latest[key], shown[key]
@@ -1857,13 +1990,16 @@ function Library:_makeParagraph(config)
         apply("title")
         apply("content")
     end
+    local function resolvedSet(key, spec)
+        local resolved = formatRichText(L(spec))
+        if latest[key] == resolved then return end
+        latest[key] = resolved
+        if frame then self:_queueParagraph(flush) end
+    end
     local function setText(key, text)
         if raw[key] == text then return end
         raw[key] = text
-        text = formatRichText(text)
-        if latest[key] == text then return end
-        latest[key] = text
-        if frame then self:_queueParagraph(flush) end
+        resolvedSet(key, text)
     end
     local api = {
         SetTitle = function(_, text) setText("title", text) end,
@@ -1902,6 +2038,15 @@ function Library:_makeParagraph(config)
         frame.Parent = parent
         return frame
     end
+    local function refresh()
+        if frame and frame.Parent == nil then
+            i18nRefresh[refresh] = nil
+            return
+        end
+        resolvedSet("title", raw.title)
+        resolvedSet("content", raw.content)
+    end
+    i18nRefresh[refresh] = true
     return api, build
 end
 function Library:CreateParagraph(parent, config)
@@ -1941,11 +2086,12 @@ function Library:MakeNotify(config)
     local delay = tonumber(config.Delay)
     if not delay or delay ~= delay then delay = 3 end   
     local item = {
-        title   = tostring(config.Title or "Notification"),
-        desc    = tostring(config.Description or ""),
-        content = tostring(config.Content or ""),
+        title   = tostring(L(config.Title or "Notification")),
+        desc    = tostring(L(config.Description or "")),
+        content = tostring(L(config.Content or "")),
         color   = typeof(config.Color) == "Color3" and config.Color or colors.primary,
         delay   = math.clamp(delay, 1, 60),
+        icon    = Library.resolveIcon(config.Icon), -- "" when no icon is given
     }
     item.key = item.title .. "\0" .. item.desc .. "\0" .. item.content
     self._notifQueue = self._notifQueue or {}
@@ -1997,6 +2143,10 @@ function Library:_getNotifyUI()
     ui.title = new("TextLabel", {
         Parent = ui.card, ZIndex = 2, TextSize = FONT.normal, TextTruncate = Enum.TextTruncate.AtEnd,
         Size = u2(0, NOTIFY.TEXT_W - 36, 0, NOTIFY.TITLE_H), Position = u2(0, NOTIFY.TEXT_X, 0, NOTIFY.PAD_Y),
+    })
+    ui.icon = new("ImageLabel", {
+        Parent = ui.card, ZIndex = 2, Visible = false, BackgroundTransparency = 1, Image = "",
+        Size = u2(0, 14, 0, 14), Position = u2(0, NOTIFY.TEXT_X, 0, NOTIFY.PAD_Y),
     })
     local function bodyLabel(font, color)
         return new("TextLabel", {
@@ -2051,6 +2201,14 @@ function Library:_showNextNotify()
     end
     ui.title.Text = item.title
     ui.bar.BackgroundColor3 = item.color
+    -- Ikon di kiri judul. Judul bergeser ke kanan kalau ada ikon.
+    local hasIcon = item.icon ~= ""
+    ui.icon.Visible = hasIcon
+    ui.icon.Image = item.icon
+    ui.icon.ImageColor3 = item.color
+    local titleShift = hasIcon and 18 or 0
+    ui.title.Position = u2(0, NOTIFY.TEXT_X + titleShift, 0, NOTIFY.PAD_Y)
+    ui.title.Size = u2(0, NOTIFY.TEXT_W - 36 - titleShift, 0, NOTIFY.TITLE_H)
     placeBody(ui.desc, item.desc, MEDIUM)
     placeBody(ui.content, item.content, REGULAR)
     ui.card.Size = u2(0, NOTIFY.WIDTH, 0, y + NOTIFY.PAD_Y)
@@ -2098,7 +2256,7 @@ local function addConfirmButton(section, title, confirmColor, onConfirm)
         cancelThread(timeout)
         timeout = nil
         local button = frame:FindFirstChildWhichIsA("TextButton")
-        if button then button.Text, button.BackgroundColor3 = title, colors.bg3 end
+        if button then button.Text, button.BackgroundColor3 = L(title), colors.bg3 end
     end
     frame = section:AddButton({
         Title = title,
@@ -2112,7 +2270,7 @@ local function addConfirmButton(section, title, confirmColor, onConfirm)
             local button = frame:FindFirstChildWhichIsA("TextButton")
             if not button then return end
             armedAt = os.clock()
-            button.Text, button.BackgroundColor3 = "Klik lagi untuk konfirmasi!", confirmColor
+            button.Text, button.BackgroundColor3 = L({ EN = "Click again to confirm!", ID = "Klik lagi untuk konfirmasi!" }), confirmColor
             timeout = task.delay(3, function()
                 timeout = nil
                 restore()
@@ -2121,30 +2279,58 @@ local function addConfirmButton(section, title, confirmColor, onConfirm)
     })
 end
 function Library:_createConfigTab(window)
-    local tab = window:AddTab({ Name = "Config", Icon = "loop" })
-    tab:AddSection("Auto Save"):AddToggle({
-        Title = "Auto Save Config",
+    local tab = window:AddTab({ Name = { EN = "Config", ID = "Konfigurasi" }, Icon = "loop" })
+    local appearance = tab:AddSection({ EN = "Appearance", ID = "Tampilan" }, true)
+    appearance:AddDropdown({
+        Title = { EN = "Language", ID = "Bahasa" },
+        Options = { { Label = "English", Value = "EN" }, { Label = "Bahasa Indonesia", Value = "ID" } },
+        Default = self:GetLanguage(),
+        Callback = function(code)
+            self:SetLanguage(code)
+        end,
+    })
+    appearance:AddDropdown({
+        Title = { EN = "Theme", ID = "Tema" },
+        Options = Library.ThemeNames,
+        Default = "Cookies",
+        Callback = function(name)
+            self:SetTheme(name)
+        end,
+    })
+    tab:AddSection({ EN = "Auto Save", ID = "Simpan otomatis" }):AddToggle({
+        Title = { EN = "Auto Save Config", ID = "Simpan config otomatis" },
         Default = true,
         NoSave = true,
         Callback = function(on)
             _G.AutoSaveEnabled = on
             if on and isDirty then markDirty() end
-            self:MakeNotify({ Title = "Auto Save", Description = on and "Auto Save diaktifkan" or "Auto Save dinonaktifkan", Delay = 2 })
+            self:MakeNotify({
+                Title = { EN = "Auto Save", ID = "Simpan otomatis" },
+                Description = on and { EN = "Auto Save enabled", ID = "Simpan otomatis diaktifkan" }
+                    or { EN = "Auto Save disabled", ID = "Simpan otomatis dinonaktifkan" },
+                Delay = 2,
+            })
         end,
     })
 
-    -- Config Management: aktif, pilih file, nama file, lalu aksi save / hapus / load.
-    local section = tab:AddSection("Config Management", true)
+    local section = tab:AddSection({ EN = "Config Management", ID = "Manajemen config" }, true)
     local selectedName = Config.GetProfile()
+    local function activeText()
+        local name = Config.GetProfile()
+        return { EN = "Active: " .. name, ID = "Aktif: " .. name }
+    end
     local activeLabel = section:AddParagraph({
-        Title = "Config Aktif",
-        Content = "Aktif: " .. Config.GetProfile(),
+        Title = { EN = "Active config", ID = "Config aktif" },
+        Content = activeText,
     })
+    local function syncActive()
+        activeLabel:SetContent(function() return activeText() end)
+    end
     local fileDropdown
     local refresh
     -- Memilih file di dropdown TIDAK langsung mengubah setting. Setting dipakai setelah tombol Load ditekan.
     fileDropdown = section:AddDropdown({
-        Title = "Pilih File",
+        Title = { EN = "Select file", ID = "Pilih file" },
         NoSave = true,
         Options = Config.ListProfiles(),
         Default = selectedName,
@@ -2153,71 +2339,93 @@ function Library:_createConfigTab(window)
         end,
     })
     local newName = section:AddInput({
-        Title = "Nama File",
+        Title = { EN = "File name", ID = "Nama file" },
         NoSave = true,
-        Placeholder = "kosongkan = pakai file terpilih",
+        Placeholder = { EN = "empty = use selected file", ID = "kosongkan = pakai file terpilih" },
     })
     refresh = function(selectName)
         if selectName then selectedName = selectName end
         fileDropdown:SetOptions(Config.ListProfiles())
         fileDropdown:SetValue(selectedName)
-        activeLabel:SetContent("Aktif: " .. Config.GetProfile())
+        syncActive()
     end
 
-    -- Save: kalau Nama File diisi, simpan ke file dengan nama itu (dibuat kalau belum ada).
-    -- Kalau kosong, simpan ulang ke file yang sedang dipilih.
-    addConfirmButton(section, "Save Config", colors.primary, function()
+    -- Save: kalau Nama File diisi, simpan ke file dengan nama itu. Kalau kosong, simpan ke file terpilih.
+    addConfirmButton(section, { EN = "Save Config", ID = "Simpan config" }, colors.primary, function()
         local typed = newName:GetValue()
         local target = (typed and typed ~= "") and typed or selectedName
         local ok, err = Config.SaveTo(target)
         if ok then
             newName:SetValue("")
             refresh(target)
-            self:MakeNotify({ Title = "Config", Description = "Disimpan ke '" .. target .. "'", Color = colors.success, Delay = 2 })
+            self:MakeNotify({
+                Title = "Config",
+                Description = { EN = "Saved to '" .. target .. "'", ID = "Disimpan ke '" .. target .. "'" },
+                Color = colors.success, Delay = 2,
+            })
         else
-            self:MakeNotify({ Title = "Config", Description = tostring(err or "Gagal menyimpan."), Color = colors.danger, Delay = 3 })
+            self:MakeNotify({
+                Title = "Config",
+                Description = err and tostring(err) or { EN = "Failed to save.", ID = "Gagal menyimpan." },
+                Color = colors.danger, Delay = 3,
+            })
         end
     end)
 
-    addConfirmButton(section, "Hapus Config", colors.danger, function()
+    addConfirmButton(section, { EN = "Delete Config", ID = "Hapus config" }, colors.danger, function()
         local name = selectedName
         local wasActive = name == Config.GetProfile()
         local before = snapshotConfig()
         Config.DeleteFile(name)
         if wasActive then applyChangedConfig(before) end
         refresh(Config.GetProfile())
-        self:MakeNotify({ Title = "Config", Description = "File '" .. name .. "' dihapus.", Color = colors.danger, Delay = 2 })
+        self:MakeNotify({
+            Title = "Config",
+            Description = { EN = "File '" .. name .. "' deleted.", ID = "File '" .. name .. "' dihapus." },
+            Color = colors.danger, Delay = 2,
+        })
     end)
 
     section:AddButton({
-        Title = "Load Config",
+        Title = { EN = "Load Config", ID = "Muat config" },
         Callback = function()
             if selectedName == Config.GetProfile() then
-                self:MakeNotify({ Title = "Config", Description = "File ini sudah dipakai.", Delay = 2 })
+                self:MakeNotify({
+                    Title = "Config",
+                    Description = { EN = "This file is already in use.", ID = "File ini sudah dipakai." },
+                    Delay = 2,
+                })
                 return
             end
             local before = snapshotConfig()
             Config.SwitchProfile(selectedName)
             applyChangedConfig(before)
             refresh()
-            self:MakeNotify({ Title = "Config", Description = "Sekarang memakai '" .. selectedName .. "'", Color = colors.success, Delay = 2 })
+            self:MakeNotify({
+                Title = "Config",
+                Description = { EN = "Now using '" .. selectedName .. "'", ID = "Sekarang memakai '" .. selectedName .. "'" },
+                Color = colors.success, Delay = 2,
+            })
         end,
     })
 
     -- JSON eksternal: tempel JSON untuk dimuat, atau export setting sekarang.
     local jsonBox = section:AddInput({
-        Title = "External Config JSON",
-        Placeholder = "Paste JSON config here",
+        Title = { EN = "External Config JSON", ID = "JSON config eksternal" },
+        Placeholder = { EN = "Paste JSON config here", ID = "Tempel JSON config di sini" },
         NoSave = true,
     })
     section:AddButton({
-        Title = "Load External",
+        Title = { EN = "Load External", ID = "Muat eksternal" },
         Callback = function()
             local ok, matched, changed = Config.ImportJson(jsonBox:GetValue())
             if ok then
                 self:MakeNotify({
                     Title = "Config",
-                    Description = ("Config berhasil dimuat! %d setting cocok, %d berubah."):format(matched, changed),
+                    Description = {
+                        EN = ("Config loaded! %d settings matched, %d changed."):format(matched, changed),
+                        ID = ("Config berhasil dimuat! %d setting cocok, %d berubah."):format(matched, changed),
+                    },
                     Color = colors.success, Delay = 3,
                 })
             else
@@ -2226,17 +2434,29 @@ function Library:_createConfigTab(window)
         end,
     })
     section:AddButton({
-        Title = "Export Config",
+        Title = { EN = "Export Config", ID = "Ekspor config" },
         Callback = function()
             local json = Config.ExportJson()
             if not json then
-                return self:MakeNotify({ Title = "Config", Description = "Gagal export config.", Color = colors.danger, Delay = 2 })
+                return self:MakeNotify({
+                    Title = "Config",
+                    Description = { EN = "Failed to export config.", ID = "Gagal export config." },
+                    Color = colors.danger, Delay = 2,
+                })
             end
             jsonBox:SetValue(json)
             if copyToClipboard(json) then
-                self:MakeNotify({ Title = "Config", Description = "Config disalin ke clipboard!", Color = colors.success, Delay = 2 })
+                self:MakeNotify({
+                    Title = "Config",
+                    Description = { EN = "Config copied to clipboard!", ID = "Config disalin ke clipboard!" },
+                    Color = colors.success, Delay = 2,
+                })
             else
-                self:MakeNotify({ Title = "Config", Description = "Clipboard tidak tersedia, salin manual dari kotak JSON.", Delay = 4 })
+                self:MakeNotify({
+                    Title = "Config",
+                    Description = { EN = "Clipboard unavailable, copy from the JSON box.", ID = "Clipboard tidak tersedia, salin manual dari kotak JSON." },
+                    Delay = 4,
+                })
             end
         end,
     })
@@ -2282,21 +2502,30 @@ local ICONS = {
 -- Icon: nama di ICONS, "lucide:nama" / nama Lucide (map diambil sekali saat dibutuhkan), atau rbxassetid:// langsung
 local LUCIDE_URL = "https://raw.githubusercontent.com/coconut0661-spec/cookies-hub/main/library/cookies-lucide.lua"
 local LUCIDE = nil
+local LUCIDE_RETRY_AT, LUCIDE_WARNED = 0, false
 local function resolveIcon(name)
     if type(name) ~= "string" or name == "" then return "" end
     if name:find("^rbxassetid://") then return name end
     local key = (name:gsub("^lucide:", ""):lower())
     if ICONS[key] then return ICONS[key] end
-    if not LUCIDE then
+    if not LUCIDE and os.clock() >= LUCIDE_RETRY_AT then
         local ok, map = pcall(function() return loadstring(game:HttpGet(LUCIDE_URL))() end)
-        LUCIDE = (ok and type(map) == "table") and map or {}
+        if ok and type(map) == "table" then
+            LUCIDE = map
+        else
+            LUCIDE_RETRY_AT = os.clock() + 30
+            if not LUCIDE_WARNED then
+                LUCIDE_WARNED = true
+                warn("[CookiesGUI] Gagal memuat icon Lucide dari " .. LUCIDE_URL .. ". Icon di luar daftar bawaan tidak akan tampil.")
+            end
+        end
     end
-    return LUCIDE[key] or ""
+    return (LUCIDE or {})[key] or ""
 end
 Library.resolveIcon = resolveIcon
 local function configPath(prefix, title)
     local path = prefix .. toKey(title)
-    local legacy = prefix .. tostring(title):gsub("%s+", "_")
+    local legacy = prefix .. tostring(plain(title)):gsub("%s+", "_")
     if legacy ~= path and Config.Get(path) == nil and Config.Get(legacy) ~= nil then
         Config.Set(path, Config.Get(legacy))
     end
@@ -2320,7 +2549,7 @@ local function createSection(lib, page, tabName, sectionTitle, isOpen, noHeader,
         if materialized then return end
         materialized = true
         for i = 1, #queue do
-            safeCall("build '" .. sectionTitle .. "'", queue[i])
+            safeCall("build '" .. tostring(plain(sectionTitle)) .. "'", queue[i])
             paceBuild()
         end
         table.clear(queue)
@@ -2347,7 +2576,7 @@ local function createSection(lib, page, tabName, sectionTitle, isOpen, noHeader,
         local entry
         if name then
             entry = {
-                name = tostring(name), lname = tostring(name):lower(), frame = eagerFrame,
+                name = name, lname = searchKey(name), frame = eagerFrame,
                 pageName = tabName, sectionTitle = sectionTitle, expand = expand,
             }
             table.insert(lib._searchIndex, entry)
@@ -2512,7 +2741,7 @@ local function createSection(lib, page, tabName, sectionTitle, isOpen, noHeader,
             paint()
             if fromUser then
                 if path then saveValue(path, toHex(current)) end
-                if callback then fireCallback("colorpicker '" .. title .. "'", callback, current) end
+                if callback then fireCallback("colorpicker '" .. tostring(plain(title)) .. "'", callback, current) end
             end
         end
         local function setColor(color, fromUser)
@@ -2693,7 +2922,7 @@ local function createSection(lib, page, tabName, sectionTitle, isOpen, noHeader,
         local trigger = UserInputService.InputBegan:Connect(function(input, gameProcessed)
             if gameProcessed or listening or not current then return end
             if input.UserInputType == Enum.UserInputType.Keyboard and input.KeyCode == current and callback then
-                fireCallback("keybind '" .. title .. "'", callback, current)
+                fireCallback("keybind '" .. tostring(plain(title)) .. "'", callback, current)
             end
         end)
         lib:AddConnection("keybind_" .. lib:_nextConnId(), trigger)
@@ -2732,6 +2961,7 @@ local function createSection(lib, page, tabName, sectionTitle, isOpen, noHeader,
             GetValue = function() return current end,
         }
     end
+
     function Section:AddParagraph(cfg)
         local paragraph, build = lib:_makeParagraph(cfg or {})
         local ensure = add(nil, build)
@@ -2739,9 +2969,570 @@ local function createSection(lib, page, tabName, sectionTitle, isOpen, noHeader,
     end
     return Section
 end
+-- Tema bawaan. Setiap tema harus punya semua key di tabel `colors`.
+local THEMES = {
+    ["Cookies"] = {
+        primary = rgb(139, 92, 246), success = rgb(34, 197, 94), danger = rgb(220, 50, 50),
+        bg1 = rgb(14, 14, 18), bg2 = rgb(22, 22, 28), bg3 = rgb(32, 32, 40), bg4 = rgb(44, 44, 54),
+        text = rgb(238, 238, 245), textDim = rgb(185, 185, 198), textDimmer = rgb(130, 130, 145),
+        border = rgb(58, 58, 72), reset = rgb(139, 92, 246),
+    },
+    ["Ocean"] = {
+        primary = rgb(34, 190, 230), success = rgb(34, 197, 94), danger = rgb(220, 50, 50),
+        bg1 = rgb(5, 18, 28), bg2 = rgb(9, 30, 44), bg3 = rgb(16, 48, 68), bg4 = rgb(26, 68, 92),
+        text = rgb(230, 248, 255), textDim = rgb(160, 210, 225), textDimmer = rgb(105, 150, 170),
+        border = rgb(30, 90, 115), reset = rgb(34, 150, 200),
+    },
+    ["Emerald"] = {
+        primary = rgb(52, 211, 153), success = rgb(34, 197, 94), danger = rgb(220, 50, 50),
+        bg1 = rgb(6, 20, 16), bg2 = rgb(10, 32, 26), bg3 = rgb(18, 50, 40), bg4 = rgb(28, 70, 58),
+        text = rgb(236, 255, 246), textDim = rgb(170, 225, 205), textDimmer = rgb(110, 160, 140),
+        border = rgb(34, 95, 78), reset = rgb(40, 170, 120),
+    },
+}
+Library.ThemeNames = { "Cookies", "Ocean", "Emerald", "Rainbow" }
+-- Rainbow: warna aksen (primary) berputar terus. Latar dan teks memakai "Cookies".
+local rainbowThread = nil
+local function stopRainbow()
+    if rainbowThread then
+        task.cancel(rainbowThread)
+        rainbowThread = nil
+    end
+end
+function Library:SetTheme(name)
+    local isRainbow = name == "Rainbow"
+    local theme = THEMES[isRainbow and "Cookies" or name]
+    if not theme then return false end
+    stopRainbow()
+    -- `colors` is an upvalue used everywhere, so updating it in place affects new elements too.
+    for key, value in pairs(theme) do colors[key] = value end
+    for _, entry in ipairs(themed) do
+        entry.inst[entry.prop] = colors[entry.key]
+    end
+    self._themeName = name
+    if isRainbow then
+        rainbowThread = task.spawn(function()
+            local hue = 0
+            while true do
+                hue = (hue + 0.01) % 1
+                local accent = Color3.fromHSV(hue, 0.75, 1)
+                colors.primary = accent
+                -- pcall per elemen: satu elemen yang gagal tidak menghentikan animasi untuk yang lain.
+                for _, entry in ipairs(themed) do
+                    if entry.key == "primary" then
+                        pcall(function() entry.inst[entry.prop] = accent end)
+                    end
+                end
+                for _, refresh in ipairs(accentRefreshers) do
+                    pcall(refresh)
+                end
+                for _, nav in pairs(self._navButtons or {}) do
+                    nav.indicator.BackgroundColor3 = accent
+                    if nav.indicator.Visible then
+                        nav.icon.ImageColor3 = accent
+                    end
+                end
+                task.wait(0.1)
+            end
+        end)
+    end
+    return true
+end
+-- =====================================================================
+-- ESP: overlay GUI (tanpa Drawing API) + preview di panel samping window
+-- Pakai:
+--   local esp = Library:CreateESPTab(Window, { Name = { EN = "ESP", ID = "ESP" } })
+--   print(esp.Settings().Enabled)
+-- =====================================================================
+local ESP_BOX_THICK = 1.5
+local ESP_CORNER_THICK = 2
+
+local function espSegments(x, y, w, h, cl)
+    local t = ESP_CORNER_THICK
+    return {
+        { x, y, cl, t }, { x, y, t, cl },
+        { x + w - cl, y, cl, t }, { x + w - t, y, t, cl },
+        { x, y + h - t, cl, t }, { x, y + h - cl, t, cl },
+        { x + w - cl, y + h - t, cl, t }, { x + w - t, y + h - cl, t, cl },
+    }
+end
+
+local function espNewLabel(parent)
+    return new("TextLabel", {
+        Parent = parent, ZIndex = 6, Visible = false, BackgroundTransparency = 1,
+        AnchorPoint = Vector2.new(0.5, 1), Size = u2(0, 240, 0, 16), Font = BOLD,
+        TextSize = 13, TextColor3 = colors.text, TextXAlignment = Enum.TextXAlignment.Center,
+        TextStrokeTransparency = 0.35, TextStrokeColor3 = Color3.new(0, 0, 0), Text = "",
+    })
+end
+
+local function espMakeEntry(parent)
+    local e = { All = {}, Corners = {} }
+    local function track(obj)
+        table.insert(e.All, obj)
+        return obj
+    end
+    e.Stroke = stroke(colors.text, 0, ESP_BOX_THICK)
+    e.Box = track(new("Frame", { Parent = parent, ZIndex = 5, Visible = false, BackgroundTransparency = 1 }, { e.Stroke }))
+    e.Fill = track(new("Frame", { Parent = parent, ZIndex = 4, Visible = false, BackgroundTransparency = 0.78, BackgroundColor3 = colors.text }))
+    for i = 1, 8 do
+        e.Corners[i] = track(new("Frame", { Parent = parent, ZIndex = 5, Visible = false, BackgroundColor3 = colors.text }))
+    end
+    e.Name = track(espNewLabel(parent))
+    e.Dist = track(espNewLabel(parent))
+    e.Dist.AnchorPoint = Vector2.new(0.5, 0)
+    e.HpBack = track(new("Frame", { Parent = parent, ZIndex = 5, Visible = false, BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.4 }))
+    e.HpFill = track(new("Frame", { Parent = parent, ZIndex = 6, Visible = false, BackgroundColor3 = colors.success }))
+    e.HpText = track(espNewLabel(parent))
+    e.HpText.AnchorPoint = Vector2.new(1, 0.5)
+    e.HpText.TextXAlignment = Enum.TextXAlignment.Right
+    e.Dot = track(new("Frame", { Parent = parent, ZIndex = 6, Visible = false, AnchorPoint = Vector2.new(0.5, 0.5), Size = u2(0, 5, 0, 5), BackgroundColor3 = colors.text }, { corner() }))
+    e.Tracer = track(new("Frame", { Parent = parent, ZIndex = 4, Visible = false, AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = colors.text, BackgroundTransparency = 0.2 }))
+    return e
+end
+
+local function espHide(e)
+    for _, o in ipairs(e.All) do o.Visible = false end
+    if e.Highlight then e.Highlight.Enabled = false end
+end
+
+local function espDestroyEntry(e)
+    for _, o in ipairs(e.All) do pcall(function() o:Destroy() end) end
+    if e.Highlight then pcall(function() e.Highlight:Destroy() end) end
+end
+
+local function espSnapshot(ctl)
+    local function g(key)
+        local h = ctl[key]
+        return h and h.GetValue() or nil
+    end
+    return {
+        Enabled = g("Enabled") == true,
+        TeamCheck = g("TeamCheck") == true,
+        MaxDistance = tonumber(g("MaxDistance")) or 2000,
+        TextSize = tonumber(g("TextSize")) or 13,
+        Box = g("Box") == true,
+        BoxStyle = g("BoxStyle") or "Full",
+        BoxFill = g("BoxFill") == true,
+        Name = g("Name") == true,
+        Health = g("Health") == true,
+        HealthText = g("HealthText") == true,
+        Distance = g("Distance") == true,
+        HeadDot = g("HeadDot") == true,
+        Tracer = g("Tracer") == true,
+        TracerFrom = g("TracerFrom") or "Bottom",
+        Chams = g("Chams") == true,
+        EnemyColor = g("EnemyColor") or Color3.fromRGB(255, 70, 70),
+        FriendColor = g("FriendColor") or Color3.fromRGB(80, 220, 120),
+    }
+end
+
+local function espProjectPoint(cam, pos)
+    local p = cam:WorldToViewportPoint(pos)
+    if p.Z > 0 then return Vector2.new(p.X, p.Y) end
+    return nil
+end
+
+-- Kotak layar dari bounding box 3D (null kalau semua titik ada di belakang kamera)
+local function espBounds(cf, size, cam)
+    local minX, minY, maxX, maxY = math.huge, math.huge, -math.huge, -math.huge
+    local hits = 0
+    for _, sx in ipairs({ -1, 1 }) do
+        for _, sy in ipairs({ -1, 1 }) do
+            for _, sz in ipairs({ -1, 1 }) do
+                local p = cam:WorldToViewportPoint(cf * Vector3.new(sx * size.X / 2, sy * size.Y / 2, sz * size.Z / 2))
+                if p.Z > 0 then
+                    hits = hits + 1
+                    minX = math.min(minX, p.X); maxX = math.max(maxX, p.X)
+                    minY = math.min(minY, p.Y); maxY = math.max(maxY, p.Y)
+                end
+            end
+        end
+    end
+    if hits == 0 then return nil end
+    return minX, minY, maxX - minX, maxY - minY
+end
+
+local function espOrigin(S, screen)
+    if S.TracerFrom == "Center" then return Vector2.new(screen.X / 2, screen.Y / 2) end
+    if S.TracerFrom == "Mouse" then return UserInputService:GetMouseLocation() end
+    return Vector2.new(screen.X / 2, screen.Y)
+end
+
+local function espPlayerData(player, cam, S, localRoot)
+    local char = player.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    if not (root and hum) or hum.Health <= 0 then return nil end
+    local friendly = player.Team ~= nil and player.Team == Players.LocalPlayer.Team
+    if S.TeamCheck and friendly then return nil end
+    local dist = localRoot and (root.Position - localRoot.Position).Magnitude or 0
+    if dist > S.MaxDistance then return nil end
+    local cf, size = char:GetBoundingBox()
+    local x, y, w, h = espBounds(cf, size, cam)
+    if not x then return nil end
+    local head = char:FindFirstChild("Head")
+    return {
+        x = x, y = y, w = w, h = h,
+        head = head and espProjectPoint(cam, head.Position) or nil,
+        hp = hum.Health, maxhp = hum.MaxHealth, dist = dist,
+        name = player.DisplayName ~= "" and player.DisplayName or player.Name,
+        color = friendly and S.FriendColor or S.EnemyColor,
+        target = char,
+    }
+end
+
+local function espDrawEntry(e, d, S)
+    if not d then
+        espHide(e)
+        return
+    end
+    local x, y, w, h, c = d.x, d.y, d.w, d.h, d.color
+    local boxOn = S.Box
+    local fullOn = boxOn and S.BoxStyle ~= "Corner"
+    local cornerOn = boxOn and S.BoxStyle == "Corner"
+
+    e.Box.Visible = fullOn
+    e.Box.Position = u2(0, x, 0, y)
+    e.Box.Size = u2(0, w, 0, h)
+    e.Stroke.Color = c
+
+    e.Fill.Visible = boxOn and S.BoxFill
+    e.Fill.Position = u2(0, x, 0, y)
+    e.Fill.Size = u2(0, w, 0, h)
+    e.Fill.BackgroundColor3 = c
+
+    local cl = math.max(4, math.min(w, h) * 0.22)
+    local segs = espSegments(x, y, w, h, cl)
+    for i, f in ipairs(e.Corners) do
+        local sg = segs[i]
+        f.Visible = cornerOn
+        f.Position = u2(0, sg[1], 0, sg[2])
+        f.Size = u2(0, sg[3], 0, sg[4])
+        f.BackgroundColor3 = c
+    end
+
+    e.Name.Visible = S.Name
+    if S.Name then
+        e.Name.Text = d.name
+        e.Name.TextColor3 = c
+        e.Name.TextSize = S.TextSize
+        e.Name.Position = u2(0, x + w / 2, 0, y - 3)
+    end
+
+    e.Dist.Visible = S.Distance
+    if S.Distance then
+        e.Dist.Text = tostring(math.floor(d.dist + 0.5)) .. "m"
+        e.Dist.TextSize = math.max(9, S.TextSize - 1)
+        e.Dist.Position = u2(0, x + w / 2, 0, y + h + 3)
+    end
+
+    local pct = d.maxhp > 0 and math.clamp(d.hp / d.maxhp, 0, 1) or 0
+    local fillH = math.max(1, h * pct)
+    e.HpBack.Visible = S.Health
+    e.HpFill.Visible = S.Health
+    if S.Health then
+        e.HpBack.Position = u2(0, x - 6, 0, y)
+        e.HpBack.Size = u2(0, 3, 0, h)
+        e.HpFill.Position = u2(0, x - 6, 0, y + h - fillH)
+        e.HpFill.Size = u2(0, 3, 0, fillH)
+        e.HpFill.BackgroundColor3 = Color3.fromHSV(pct * 0.33, 0.9, 1)
+    end
+    e.HpText.Visible = S.Health and S.HealthText
+    if e.HpText.Visible then
+        e.HpText.Text = tostring(math.floor(d.hp))
+        e.HpText.TextSize = math.max(9, S.TextSize - 1)
+        e.HpText.Position = u2(0, x - 9, 0, y + h - fillH)
+    end
+
+    e.Dot.Visible = S.HeadDot and d.head ~= nil
+    if e.Dot.Visible then
+        e.Dot.Position = u2(0, d.head.X, 0, d.head.Y)
+        e.Dot.BackgroundColor3 = c
+    end
+
+    e.Tracer.Visible = false
+    if S.Tracer and d.origin then
+        local a = d.origin
+        local b = Vector2.new(x + w / 2, y + h)
+        local delta = b - a
+        local len = delta.Magnitude
+        if len > 1 then
+            e.Tracer.Visible = true
+            e.Tracer.Position = u2(0, (a.X + b.X) / 2, 0, (a.Y + b.Y) / 2)
+            e.Tracer.Size = u2(0, len, 0, 1.5)
+            e.Tracer.Rotation = math.deg(math.atan2(delta.Y, delta.X))
+            e.Tracer.BackgroundColor3 = c
+        end
+    end
+
+    if S.Chams and d.target then
+        local hl = e.Highlight
+        if not hl or hl.Parent == nil then
+            hl = Instance.new("Highlight")
+            hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+            hl.FillTransparency = 0.6
+            hl.OutlineTransparency = 0
+            e.Highlight = hl
+        end
+        if hl.Parent ~= d.target then hl.Parent = d.target end
+        hl.Adornee = d.target
+        hl.Enabled = true
+        hl.FillColor = c
+        hl.OutlineColor = c
+    elseif e.Highlight then
+        e.Highlight.Enabled = false
+    end
+end
+
+function Library:CreateESPTab(window, options)
+    options = options or {}
+    local lib = self
+    if not lib._gui or not lib._win then
+        warn("[CookiesGUI] CreateESPTab harus dipanggil setelah Library:Window(...)")
+        return nil
+    end
+    local tabName = options.Name or { EN = "ESP", ID = "ESP" }
+    local tab = window:AddTab({ Name = tabName, Icon = options.Icon or "eyes" })
+    local pageInfo = lib.pages[plain(tabName)]
+    local pageFrame = pageInfo and pageInfo.frame
+    local ctl = {}
+    local function put(key, handle)
+        ctl[key] = handle
+        return handle
+    end
+
+    -- Kontrol ESP
+    local main = tab:AddSection({ EN = "ESP", ID = "ESP" }, true)
+    put("Enabled", main:AddToggle({ Title = { EN = "Enable ESP", ID = "Aktifkan ESP" }, Default = false }))
+    put("TeamCheck", main:AddToggle({ Title = { EN = "Team check", ID = "Cek tim" }, Default = true }))
+    put("MaxDistance", main:AddSlider({ Title = { EN = "Max distance", ID = "Jarak maks" }, Min = 50, Max = 5000, Step = 50, Default = 2000 }))
+    put("TextSize", main:AddSlider({ Title = { EN = "Text size", ID = "Ukuran teks" }, Min = 9, Max = 20, Step = 1, Default = 13 }))
+
+    local look = tab:AddSection({ EN = "Look", ID = "Tampilan ESP" }, true)
+    put("Box", look:AddToggle({ Title = { EN = "Box", ID = "Kotak" }, Default = true }))
+    put("BoxStyle", look:AddDropdown({ Title = { EN = "Box style", ID = "Gaya kotak" }, Options = { "Full", "Corner" }, Default = "Full" }))
+    put("BoxFill", look:AddToggle({ Title = { EN = "Box fill", ID = "Isi kotak" } }))
+    put("Name", look:AddToggle({ Title = { EN = "Name", ID = "Nama" }, Default = true }))
+    put("Health", look:AddToggle({ Title = { EN = "Health bar", ID = "Bar darah" }, Default = true }))
+    put("HealthText", look:AddToggle({ Title = { EN = "Health number", ID = "Angka darah" } }))
+    put("Distance", look:AddToggle({ Title = { EN = "Distance", ID = "Jarak" }, Default = true }))
+    put("HeadDot", look:AddToggle({ Title = { EN = "Head dot", ID = "Titik kepala" } }))
+    put("Tracer", look:AddToggle({ Title = { EN = "Tracers", ID = "Garis tracer" } }))
+    put("TracerFrom", look:AddDropdown({ Title = { EN = "Tracer from", ID = "Garis dari" }, Options = { "Bottom", "Center", "Mouse" }, Default = "Bottom" }))
+    put("Chams", look:AddToggle({ Title = { EN = "Chams (see through walls)", ID = "Chams (tembus dinding)" } }))
+
+    local colorSec = tab:AddSection({ EN = "Colors", ID = "Warna" }, true)
+    put("EnemyColor", colorSec:AddColorPicker({ Title = { EN = "Enemy", ID = "Musuh" }, Default = Color3.fromRGB(255, 70, 70) }))
+    put("FriendColor", colorSec:AddColorPicker({ Title = { EN = "Friendly", ID = "Tim sendiri" }, Default = Color3.fromRGB(80, 220, 120) }))
+
+    -- Layer ESP di dunia (overlay, di belakang window)
+    local liveFrame = new("Frame", {
+        Parent = lib._gui, Name = "EspLive", ZIndex = 1, Size = u2(1, 0, 1, 0),
+        BackgroundTransparency = 1, Active = false,
+    })
+
+    -- Panel preview di samping window (muncul saat tab ESP dibuka)
+    local panel = new("Frame", {
+        Parent = lib._win, Name = "EspPreview", ZIndex = 8, Visible = false,
+        Position = u2(1, 6, 0, 0), Size = u2(0, 230, 1, 0),
+        BackgroundColor3 = colors.bg1, BackgroundTransparency = PANEL_T,
+    }, { corner(7), stroke(nil, 0.4) })
+    new("TextLabel", {
+        Parent = panel, ZIndex = 9, Position = u2(0, 12, 0, 8), Size = u2(1, -24, 0, 22),
+        Font = BOLD, TextSize = FONT.header, TextColor3 = colors.text,
+        Text = { EN = "ESP Preview", ID = "Preview ESP" },
+    })
+    local vpPos, vpSize = u2(0, 8, 0, 36), u2(1, -16, 1, -44)
+    local viewport = new("ViewportFrame", {
+        Parent = panel, ZIndex = 9, BackgroundTransparency = 1, Position = vpPos, Size = vpSize,
+        Ambient = Color3.new(1, 1, 1), LightColor = Color3.new(1, 1, 1),
+    })
+    local camera = Instance.new("Camera")
+    camera.Parent = viewport
+    viewport.CurrentCamera = camera
+    local overlay = new("Frame", {
+        Parent = panel, ZIndex = 10, BackgroundTransparency = 1, Position = vpPos, Size = vpSize, Active = false,
+    })
+    local previewEntry = espMakeEntry(overlay)
+    local noModelLabel = new("TextLabel", {
+        Parent = panel, ZIndex = 11, Visible = false, BackgroundTransparency = 1,
+        Position = vpPos, Size = vpSize, Font = BOLD, TextSize = 13,
+        TextColor3 = colors.textDim, TextWrapped = true,
+        Text = { EN = "Character not loaded", ID = "Karakter belum dimuat" },
+    })
+    local preview = { model = nil, angle = 0, retryAt = 0, t = 0 }
+
+    local function previewModel()
+        if preview.model and preview.model.Parent then return preview.model end
+        if os.clock() < preview.retryAt then return nil end
+        preview.retryAt = os.clock() + 1
+        local me = Players.LocalPlayer
+        local char = me and me.Character
+        local clone = nil
+        if char then
+            -- Beberapa game mematikan Archivable, jadi Clone gagal tanpa error
+            local wasArchivable = char.Archivable
+            pcall(function() char.Archivable = true end)
+            local ok, result = pcall(function() return char:Clone() end)
+            pcall(function() char.Archivable = wasArchivable end)
+            if ok and result then clone = result end
+        end
+        if not clone and me then
+            -- Cadangan: avatar dari UserId (tidak bergantung pada karakter di game)
+            local ok, result = pcall(function()
+                return Players:CreateHumanoidModelFromUserId(me.UserId)
+            end)
+            if ok and result then clone = result end
+        end
+        if not clone then return nil end
+        for _, d in ipairs(clone:GetDescendants()) do
+            if d:IsA("Script") or d:IsA("LocalScript") then
+                d:Destroy()
+            elseif d:IsA("BasePart") then
+                d.Anchored = true
+                d.CanCollide = false
+            end
+        end
+        clone.Parent = viewport
+        preview.model = clone
+        return clone
+    end
+
+    local function stepPreview(dt)
+        local model = previewModel()
+        if not model then return nil end
+        preview.angle = (preview.angle + dt * 0.6) % (math.pi * 2)
+        preview.t = preview.t + dt
+        model:PivotTo(CFrame.Angles(0, preview.angle, 0))
+        local cf, size = model:GetBoundingBox()
+        local center = cf.Position
+        local dist = size.Y * 1.1 + 1
+        camera.CFrame = CFrame.lookAt(center + Vector3.new(0, size.Y * 0.05, -dist), center)
+        return model, cf, size
+    end
+
+    local function previewData(model, cf, size, S)
+        local x, y, w, h = espBounds(cf, size, camera)
+        if not x then return nil end
+        local head = model:FindFirstChild("Head")
+        local vs = viewport.AbsoluteSize
+        local t = preview.t
+        local pct = 0.55 + 0.45 * math.sin(t * 1.2)
+        local origin = S.TracerFrom == "Mouse" and Vector2.new(vs.X / 2, vs.Y) or espOrigin(S, vs)
+        return {
+            x = x, y = y, w = w, h = h,
+            head = head and espProjectPoint(camera, head.Position) or nil,
+            hp = 100 * pct, maxhp = 100,
+            dist = 18 + 12 * (0.5 + 0.5 * math.sin(t * 0.7)),
+            name = (Players.LocalPlayer and Players.LocalPlayer.DisplayName) or "Preview",
+            color = S.EnemyColor,
+            target = model,
+            origin = origin,
+        }
+    end
+
+    -- Entry ESP per pemain
+    local liveEntries = {}
+    local function step(dt)
+        local panelOn = lib._win.Visible and pageFrame ~= nil and pageFrame.Visible == true
+        panel.Visible = panelOn
+        local S = espSnapshot(ctl)
+        local cam = workspace.CurrentCamera
+
+        -- Live ESP
+        local screen = liveFrame.AbsoluteSize
+        if screen.X < 10 then
+            screen = cam and cam.ViewportSize or Vector2.new(1920, 1080)
+        end
+        local active = {}
+        if S.Enabled and cam then
+            local me = Players.LocalPlayer
+            local myRoot = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
+            local origin = espOrigin(S, screen)
+            for _, plr in ipairs(Players:GetPlayers()) do
+                if plr ~= me then
+                    active[plr] = true
+                    local e = liveEntries[plr]
+                    if not e then
+                        e = espMakeEntry(liveFrame)
+                        liveEntries[plr] = e
+                    end
+                    local d = espPlayerData(plr, cam, S, myRoot)
+                    if d then d.origin = origin end
+                    espDrawEntry(e, d, S)
+                end
+            end
+        end
+        for plr, e in pairs(liveEntries) do
+            if not active[plr] then
+                espDestroyEntry(e)
+                liveEntries[plr] = nil
+            end
+        end
+
+        -- Preview
+        if panelOn then
+            local model, cf, size = stepPreview(dt)
+            noModelLabel.Visible = model == nil
+            if model then
+                espDrawEntry(previewEntry, previewData(model, cf, size, S), S)
+            else
+                espHide(previewEntry)
+            end
+        else
+            noModelLabel.Visible = false
+            espHide(previewEntry)
+        end
+    end
+
+    lib:AddConnection("espRender", RunService.RenderStepped:Connect(step))
+    -- Dipanggil saat window ditutup: hapus highlight dan entry, GUI-nya ikut hilang bersama gui
+    lib:AddConnection("espCleanup", {
+        Disconnect = function()
+            for plr, e in pairs(liveEntries) do
+                espDestroyEntry(e)
+                liveEntries[plr] = nil
+            end
+            espDestroyEntry(previewEntry)
+            if preview.model then pcall(function() preview.model:Destroy() end) end
+        end,
+    })
+
+    return {
+        Tab = tab,
+        Settings = function() return espSnapshot(ctl) end,
+        Controls = ctl,
+    }
+end
+
+-- ===== API bahasa =====
+function Library:SetLanguage(code)
+    if code ~= "EN" and code ~= "ID" then return false end
+    LANG = code
+    for inst, bound in pairs(i18nBound) do
+        for prop, spec in pairs(bound) do
+            pcall(function() inst[prop] = L(spec) end)
+        end
+    end
+    for fn in pairs(i18nRefresh) do
+        pcall(fn)
+    end
+    return true
+end
+
+function Library:GetLanguage()
+    return LANG
+end
+
 function Library:Window(config)
     config = config or {}
+    if config.Theme then self:SetTheme(config.Theme) end
+    if config.Language then self:SetLanguage(config.Language) end
     self:CreateWindow({ Name = "CookiesGui", Title = config.Title or "Cookies", Subtitle = config.Footer or "" })
+    if config.Watermark ~= false then
+        self:_createWatermark(plain(config.Title or "Cookies"))
+    end
     self:AddConnection("buildPacer", RunService.RenderStepped:Connect(function() frameId = frameId + 1 end))
     buildFrame, buildStart = frameId, os.clock()
     if config.ConfigId ~= nil then Config.SetConfigId(config.ConfigId) end
@@ -2758,13 +3549,13 @@ function Library:Window(config)
     end)
     function Window:AddTab(tabConfig)
         tabConfig = tabConfig or {}
-        local tabName = tostring(tabConfig.Name or "Tab")
+        local tabName = plain(tabConfig.Name or "Tab")
         local icon = resolveIcon(tabConfig.Icon)
         self._tabOrder = self._tabOrder + 1
-        local page = lib:CreatePage(tabName, tabName, icon, self._tabOrder)
+        local page = lib:CreatePage(tabName, tabConfig.Name or "Tab", icon, self._tabOrder)
         local Tab = { _page = page, _library = lib, _sections = {} }
         function Tab:AddSection(sectionTitle, isOpen, icon)
-            local section = createSection(lib, page, tabName, tostring(sectionTitle or "Section"), isOpen, nil, icon)
+            local section = createSection(lib, page, tabName, (sectionTitle or "Section"), isOpen, nil, icon)
             table.insert(self._sections, section)
             paceBuild()
             return section
