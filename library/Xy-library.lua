@@ -3324,16 +3324,37 @@ function Library:CreateESPTab(window, options)
         Parent = panel, ZIndex = 10, BackgroundTransparency = 1, Position = vpPos, Size = vpSize, Active = false,
     })
     local previewEntry = espMakeEntry(overlay)
+    local noModelLabel = new("TextLabel", {
+        Parent = panel, ZIndex = 11, Visible = false, BackgroundTransparency = 1,
+        Position = vpPos, Size = vpSize, Font = BOLD, TextSize = 13,
+        TextColor3 = colors.textDim, TextWrapped = true,
+        Text = { EN = "Character not loaded", ID = "Karakter belum dimuat" },
+    })
     local preview = { model = nil, angle = 0, retryAt = 0, t = 0 }
 
     local function previewModel()
         if preview.model and preview.model.Parent then return preview.model end
         if os.clock() < preview.retryAt then return nil end
         preview.retryAt = os.clock() + 1
-        local char = Players.LocalPlayer and Players.LocalPlayer.Character
-        if not char then return nil end
-        local ok, clone = pcall(function() return char:Clone() end)
-        if not ok or not clone then return nil end
+        local me = Players.LocalPlayer
+        local char = me and me.Character
+        local clone = nil
+        if char then
+            -- Beberapa game mematikan Archivable, jadi Clone gagal tanpa error
+            local wasArchivable = char.Archivable
+            pcall(function() char.Archivable = true end)
+            local ok, result = pcall(function() return char:Clone() end)
+            pcall(function() char.Archivable = wasArchivable end)
+            if ok and result then clone = result end
+        end
+        if not clone and me then
+            -- Cadangan: avatar dari UserId (tidak bergantung pada karakter di game)
+            local ok, result = pcall(function()
+                return Players:CreateHumanoidModelFromUserId(me.UserId)
+            end)
+            if ok and result then clone = result end
+        end
+        if not clone then return nil end
         for _, d in ipairs(clone:GetDescendants()) do
             if d:IsA("Script") or d:IsA("LocalScript") then
                 d:Destroy()
@@ -3422,12 +3443,14 @@ function Library:CreateESPTab(window, options)
         -- Preview
         if panelOn then
             local model, cf, size = stepPreview(dt)
+            noModelLabel.Visible = model == nil
             if model then
                 espDrawEntry(previewEntry, previewData(model, cf, size, S), S)
             else
                 espHide(previewEntry)
             end
         else
+            noModelLabel.Visible = false
             espHide(previewEntry)
         end
     end
