@@ -787,10 +787,10 @@ function Library:CreateWindow(config)
     end)
     local screen = getScreenSize(gui)
     local minSize = v2(math.min(MIN_SIZE.X, screen.X - 20), math.min(MIN_SIZE.Y, screen.Y - 20))
-    local uiScaleValue = math.min(1, (screen.X - 16) / WINDOW_SIZE.X, (screen.Y - 16) / WINDOW_SIZE.Y)
-    uiScaleValue = math.max(0.5, uiScaleValue)
-    local startW = WINDOW_SIZE.X
-    local startH = WINDOW_SIZE.Y
+    -- Skala default 1 supaya teks tetap tajam. Hanya dipakai kalau diisi UIScale di Window.
+    local uiScaleValue = math.clamp(self._uiScaleOpt or 1, 0.5, 1.5)
+    local startW = math.min(WINDOW_SIZE.X, screen.X / uiScaleValue - 20)
+    local startH = math.min(WINDOW_SIZE.Y, screen.Y / uiScaleValue - 20)
     local win = new("Frame", {
         Parent = gui, ZIndex = 3,
         Size = u2(0, startW, 0, startH), Position = u2(0.5, -startW * uiScaleValue / 2, 0.5, -startH * uiScaleValue / 2),
@@ -802,7 +802,9 @@ function Library:CreateWindow(config)
         ScaleType = Enum.ScaleType.Crop,
     }, { corner(7) })
     self._win = win
-    self._uiScale = new("UIScale", { Parent = win, Scale = uiScaleValue })
+    if uiScaleValue ~= 1 then
+        self._uiScale = new("UIScale", { Parent = win, Scale = uiScaleValue })
+    end
     self:_createParticles(win)
     self._sidebar = new("Frame", {
         Parent = win, ZIndex = 4, ClipsDescendants = true, BackgroundTransparency = 1,
@@ -980,7 +982,7 @@ function Library:CreateWindow(config)
         win.Visible = false
         icon = new("ImageButton", {
             Parent = gui, ZIndex = 50, Active = true, Size = u2(0, 40, 0, 40), Position = iconPos,
-            BackgroundColor3 = colors.bg2, Image = "rbxassetid://140592660695990", ScaleType = Enum.ScaleType.Fit,
+            BackgroundColor3 = colors.bg2, Image = "rbxassetid://74831327564496", ScaleType = Enum.ScaleType.Fit,
         }, { corner(6) })
         local iconStart, iconScreen
         trackDrag(icon, function()
@@ -2289,14 +2291,6 @@ function Library:_createConfigTab(window)
             self:SetLanguage(code)
         end,
     })
-    appearance:AddDropdown({
-        Title = { EN = "Theme", ID = "Tema" },
-        Options = Library.ThemeNames,
-        Default = "Cookies",
-        Callback = function(name)
-            self:SetTheme(name)
-        end,
-    })
     tab:AddSection({ EN = "Auto Save", ID = "Simpan otomatis" }):AddToggle({
         Title = { EN = "Auto Save Config", ID = "Simpan config otomatis" },
         Default = true,
@@ -2969,75 +2963,6 @@ local function createSection(lib, page, tabName, sectionTitle, isOpen, noHeader,
     end
     return Section
 end
--- Tema bawaan. Setiap tema harus punya semua key di tabel `colors`.
-local THEMES = {
-    ["Cookies"] = {
-        primary = rgb(139, 92, 246), success = rgb(34, 197, 94), danger = rgb(220, 50, 50),
-        bg1 = rgb(14, 14, 18), bg2 = rgb(22, 22, 28), bg3 = rgb(32, 32, 40), bg4 = rgb(44, 44, 54),
-        text = rgb(238, 238, 245), textDim = rgb(185, 185, 198), textDimmer = rgb(130, 130, 145),
-        border = rgb(58, 58, 72), reset = rgb(139, 92, 246),
-    },
-    ["Ocean"] = {
-        primary = rgb(34, 190, 230), success = rgb(34, 197, 94), danger = rgb(220, 50, 50),
-        bg1 = rgb(5, 18, 28), bg2 = rgb(9, 30, 44), bg3 = rgb(16, 48, 68), bg4 = rgb(26, 68, 92),
-        text = rgb(230, 248, 255), textDim = rgb(160, 210, 225), textDimmer = rgb(105, 150, 170),
-        border = rgb(30, 90, 115), reset = rgb(34, 150, 200),
-    },
-    ["Emerald"] = {
-        primary = rgb(52, 211, 153), success = rgb(34, 197, 94), danger = rgb(220, 50, 50),
-        bg1 = rgb(6, 20, 16), bg2 = rgb(10, 32, 26), bg3 = rgb(18, 50, 40), bg4 = rgb(28, 70, 58),
-        text = rgb(236, 255, 246), textDim = rgb(170, 225, 205), textDimmer = rgb(110, 160, 140),
-        border = rgb(34, 95, 78), reset = rgb(40, 170, 120),
-    },
-}
-Library.ThemeNames = { "Cookies", "Ocean", "Emerald", "Rainbow" }
--- Rainbow: warna aksen (primary) berputar terus. Latar dan teks memakai "Cookies".
-local rainbowThread = nil
-local function stopRainbow()
-    if rainbowThread then
-        task.cancel(rainbowThread)
-        rainbowThread = nil
-    end
-end
-function Library:SetTheme(name)
-    local isRainbow = name == "Rainbow"
-    local theme = THEMES[isRainbow and "Cookies" or name]
-    if not theme then return false end
-    stopRainbow()
-    -- `colors` is an upvalue used everywhere, so updating it in place affects new elements too.
-    for key, value in pairs(theme) do colors[key] = value end
-    for _, entry in ipairs(themed) do
-        entry.inst[entry.prop] = colors[entry.key]
-    end
-    self._themeName = name
-    if isRainbow then
-        rainbowThread = task.spawn(function()
-            local hue = 0
-            while true do
-                hue = (hue + 0.01) % 1
-                local accent = Color3.fromHSV(hue, 0.75, 1)
-                colors.primary = accent
-                -- pcall per elemen: satu elemen yang gagal tidak menghentikan animasi untuk yang lain.
-                for _, entry in ipairs(themed) do
-                    if entry.key == "primary" then
-                        pcall(function() entry.inst[entry.prop] = accent end)
-                    end
-                end
-                for _, refresh in ipairs(accentRefreshers) do
-                    pcall(refresh)
-                end
-                for _, nav in pairs(self._navButtons or {}) do
-                    nav.indicator.BackgroundColor3 = accent
-                    if nav.indicator.Visible then
-                        nav.icon.ImageColor3 = accent
-                    end
-                end
-                task.wait(0.1)
-            end
-        end)
-    end
-    return true
-end
 -- =====================================================================
 -- ESP: overlay GUI (tanpa Drawing API) + preview di panel samping window
 -- Pakai:
@@ -3527,8 +3452,8 @@ end
 
 function Library:Window(config)
     config = config or {}
-    if config.Theme then self:SetTheme(config.Theme) end
     if config.Language then self:SetLanguage(config.Language) end
+    self._uiScaleOpt = config.UIScale
     self:CreateWindow({ Name = "CookiesGui", Title = config.Title or "Cookies", Subtitle = config.Footer or "" })
     if config.Watermark ~= false then
         self:_createWatermark(plain(config.Title or "Cookies"))
