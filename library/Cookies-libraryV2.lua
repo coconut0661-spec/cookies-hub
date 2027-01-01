@@ -745,30 +745,6 @@ function Library:_createParticles(win)
         end
     end))
 end
-function Library:_createWatermark(title)
-    if not self._gui then return end
-    local label = new("TextLabel", {
-        Parent = self._gui, Name = "CookiesWatermark", ZIndex = 50,
-        AnchorPoint = Vector2.new(1, 0), Position = u2(1, -10, 0, 10), Size = u2(0, 280, 0, 20),
-        BackgroundColor3 = colors.bg1, BackgroundTransparency = 0.35,
-        Font = MEDIUM, TextSize = 12, TextColor3 = colors.text,
-        TextXAlignment = Enum.TextXAlignment.Center, Text = "",
-    }, { corner(4) })
-    local netStats = game:GetService("Stats").Network
-    local frames, acc = 0, 0
-    self:AddConnection("watermark", game:GetService("RunService").RenderStepped:Connect(function(dt)
-        frames = frames + 1
-        acc = acc + dt
-        if acc >= 0.5 then
-            local fps = math.floor(frames / acc + 0.5)
-            frames, acc = 0, 0
-            local ok, ping = pcall(function()
-                return math.floor(netStats.ServerStatsItem["Data Ping"]:GetValue())
-            end)
-            label.Text = string.format("%s  |  FPS %d  |  Ping %s", title, fps, ok and (ping .. "ms") or "-")
-        end
-    end))
-end
 
 function Library:CreateWindow(config)
     config = config or {}
@@ -3455,9 +3431,6 @@ function Library:Window(config)
     if config.Language then self:SetLanguage(config.Language) end
     self._uiScaleOpt = config.UIScale
     self:CreateWindow({ Name = "CookiesGui", Title = config.Title or "Cookies", Subtitle = config.Footer or "" })
-    if config.Watermark ~= false then
-        self:_createWatermark(plain(config.Title or "Cookies"))
-    end
     self:AddConnection("buildPacer", RunService.RenderStepped:Connect(function() frameId = frameId + 1 end))
     buildFrame, buildStart = frameId, os.clock()
     if config.ConfigId ~= nil then Config.SetConfigId(config.ConfigId) end
